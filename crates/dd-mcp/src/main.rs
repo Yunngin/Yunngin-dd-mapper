@@ -15,6 +15,7 @@ async fn main() -> anyhow::Result<()> {
         workspace.catalog().len()
     );
     let service = DdMapperServer::new(workspace)
+        .with_output(config.output.clone())
         .serve(rmcp::transport::stdio())
         .await
         .context("cannot start the MCP server on stdio")?;

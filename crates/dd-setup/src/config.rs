@@ -8,9 +8,13 @@ use dd_catalog_io::{MapHarvester, PackIndexSource, TomlCatalogSource};
 use dd_format::model::MapFile;
 
 use crate::adapters::{DungeondraftFiles, SchematicRenderer};
+use crate::library::library_packs;
 
 /// Help for the options choosing where assets and templates come from.
-pub const SOURCE_OPTIONS: &str = "  --packs <dir|file>     Dungeondraft packs (.dungeondraft_pack, Dungeondraft.pck) to index; repeatable
+pub const SOURCE_OPTIONS: &str = "  --config <file.toml>   read these options from a file (see forge.example.toml)
+  --library <dir>        an asset library: every pack below it, tagged with its genre folder; repeatable
+  --output <dir>         the only folder maps may be saved in
+  --packs <dir|file>     Dungeondraft packs (.dungeondraft_pack, Dungeondraft.pck) to index; repeatable
   --maps <dir|file>      saved .dungeondraft_map files to harvest asset facts from; repeatable
   --catalog <file>       hand-written asset notes (catalog.toml)
   --template <file>      a map saved by Dungeondraft, the skeleton of new maps";
@@ -20,6 +24,10 @@ const MAP_EXTENSION: &str = "dungeondraft_map";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Config {
+    /// Library folders, searched at any depth; packs are tagged with their genre folder.
+    pub library: Vec<PathBuf>,
+    /// The only folder maps may be saved in, when set.
+    pub output: Option<PathBuf>,
     pub packs: Vec<PathBuf>,
     pub maps: Vec<PathBuf>,
     pub catalog: Option<PathBuf>,
@@ -61,6 +69,9 @@ impl Config {
                 .ok_or_else(|| anyhow::anyhow!("{option} needs a value"))
         };
         match option {
+            "--config" => self.merge_file(&value()?)?,
+            "--library" => self.library.push(value()?),
+            "--output" => self.output = Some(value()?),
             "--packs" => self.packs.push(value()?),
             "--maps" => self.maps.push(value()?),
             "--catalog" => self.catalog = Some(value()?),
@@ -70,7 +81,53 @@ impl Config {
         Ok(true)
     }
 
-    /// The catalog of every configured source: packs, then maps, then notes.
+    /// Adds the options of a TOML file: `library`, `packs`, `maps` (lists of folders),
+    /// `catalog`, `template` and `output`. Relative paths start at the file's folder.
+    ///
+    /// # Errors
+    /// Fails when the file cannot be read or has unknown keys.
+    pub fn merge_file(&mut self, file: &Path) -> anyhow::Result<()> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct FileConfig {
+            #[serde(default)]
+            library: Vec<PathBuf>,
+            #[serde(default)]
+            packs: Vec<PathBuf>,
+            #[serde(default)]
+            maps: Vec<PathBuf>,
+            catalog: Option<PathBuf>,
+            template: Option<PathBuf>,
+            output: Option<PathBuf>,
+        }
+        let text = std::fs::read_to_string(file)
+            .map_err(|error| anyhow::anyhow!("cannot read {}: {error}", file.display()))?;
+        let parsed: FileConfig = toml::from_str(&text)
+            .map_err(|error| anyhow::anyhow!("{}: {error}", file.display()))?;
+        let base = file.parent().unwrap_or_else(|| Path::new("."));
+        let at = |path: PathBuf| {
+            if path.is_absolute() {
+                path
+            } else {
+                base.join(path)
+            }
+        };
+        self.library.extend(parsed.library.into_iter().map(at));
+        self.packs.extend(parsed.packs.into_iter().map(at));
+        self.maps.extend(parsed.maps.into_iter().map(at));
+        if let Some(catalog) = parsed.catalog {
+            self.catalog = Some(at(catalog));
+        }
+        if let Some(template) = parsed.template {
+            self.template = Some(at(template));
+        }
+        if let Some(output) = parsed.output {
+            self.output = Some(at(output));
+        }
+        Ok(())
+    }
+
+    /// The catalog of every configured source: library and packs, then maps, then notes.
     ///
     /// # Errors
     /// Fails when a source cannot be read.
@@ -79,15 +136,29 @@ impl Config {
             .into_iter()
             .map(PackIndexSource::new)
             .collect();
+        let mut library = Vec::new();
+        for root in &self.library {
+            library.extend(library_packs(root)?);
+        }
         let harvester = MapHarvester::new(files_with_extensions(&self.maps, &[MAP_EXTENSION])?);
         let notes = self.catalog.as_ref().map(TomlCatalogSource::new);
-        let mut sources: Vec<&dyn AssetSource> =
-            packs.iter().map(|pack| pack as &dyn AssetSource).collect();
+        let mut sources: Vec<&dyn AssetSource> = library
+            .iter()
+            .map(|pack| pack as &dyn AssetSource)
+            .collect();
+        sources.extend(packs.iter().map(|pack| pack as &dyn AssetSource));
         sources.push(&harvester);
         if let Some(notes) = &notes {
             sources.push(notes);
         }
-        Catalog::from_sources(&sources)
+        let catalog = Catalog::from_sources(&sources)?;
+        // Stdout may carry a protocol: warnings go to stderr.
+        for pack in &library {
+            if let Some(reason) = pack.skipped() {
+                eprintln!("skipped {}: {reason}", pack.file().display());
+            }
+        }
+        Ok(catalog)
     }
 
     /// # Errors
@@ -160,6 +231,8 @@ mod tests {
         assert_eq!(
             config,
             Config {
+                library: vec![],
+                output: None,
                 packs: vec![PathBuf::from("a"), PathBuf::from("b.pck")],
                 maps: vec![PathBuf::from("m")],
                 catalog: Some(PathBuf::from("c.toml")),
@@ -202,6 +275,25 @@ mod tests {
             .get("res://packs/LOREGD01/textures/portals/Door_Underhive_Industrial.webp")
             .unwrap();
         assert_eq!(door.metrics.portal_radius, Some(154.0));
+    }
+
+    #[test]
+    fn reads_a_config_file_relative_to_itself() {
+        let dir = std::env::temp_dir().join(format!("dd-setup-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("forge.toml");
+        std::fs::write(
+            &file,
+            "library = [\"assets\"]\noutput = \"maps\"\ncatalog = \"/abs/catalog.toml\"\n",
+        )
+        .unwrap();
+        let config = Config::from_args(args(&format!("--config {}", file.display()))).unwrap();
+        assert_eq!(config.library, [dir.join("assets")]);
+        assert_eq!(config.output, Some(dir.join("maps")));
+        assert_eq!(config.catalog, Some(PathBuf::from("/abs/catalog.toml")));
+        std::fs::write(&file, "packz = []\n").unwrap();
+        assert!(Config::from_args(args(&format!("--config {}", file.display()))).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

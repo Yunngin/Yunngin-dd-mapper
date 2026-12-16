@@ -1,0 +1,157 @@
+//! Packs built here are read back by dd-mapper's own pack reader, as maps will use them.
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+
+use dd_catalog::AssetKind;
+use dd_catalog_io::assets_from_archive;
+use dd_pack::{build, file_name, pack_id, plan_library};
+
+fn write_png(path: &Path, width: u32, height: u32) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let file = File::create(path).unwrap();
+    let mut encoder = png::Encoder::new(file, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let pixels = vec![200_u8; (width * height * 4) as usize];
+    encoder
+        .write_header()
+        .unwrap()
+        .write_image_data(&pixels)
+        .unwrap();
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("dd-pack-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn library_packs_are_tagged_sized_and_readable_by_dd_mapper() {
+    let root = scratch("library");
+    let library = root.join("library");
+    // Genre\Category\Set[\Variant]\image, as the asset catalog sorted F:\Dungeondraft Assets.
+    write_png(
+        &library
+            .join("Sci-Fi/Buildings and Structures/Space Colony - Ocean/Shadowed/59A Colony.png"),
+        512,
+        768,
+    );
+    write_png(
+        &library
+            .join("Sci-Fi/Buildings and Structures/Space Colony - Ocean/Shadowless/59A Colony.png"),
+        512,
+        768,
+    );
+    write_png(
+        &library.join("Sci-Fi/Furniture/Futuristic Benches/Bench.png"),
+        256,
+        128,
+    );
+    write_png(&library.join("_Catalog/ignored.png"), 8, 8);
+
+    let plans = plan_library(&library, "Unknown", "").unwrap();
+    let names: Vec<&str> = plans.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Sci-Fi - Futuristic Benches",
+            "Sci-Fi - Space Colony - Ocean"
+        ]
+    );
+
+    let colony = &plans[1];
+    let out = root.join(file_name(colony));
+    let report = build(colony, &out, true, false).unwrap();
+    assert_eq!((report.images, report.thumbnails), (2, 2));
+    // Building again without --force is refused rather than overwriting.
+    assert!(build(colony, &out, true, false).is_err());
+
+    let assets = assets_from_archive(&mut File::open(&out).unwrap()).unwrap();
+    assert_eq!(assets.len(), 2);
+    let shadowed = assets
+        .iter()
+        .find(|a| a.path.as_str().contains("/Shadowed/"))
+        .unwrap();
+    assert_eq!(shadowed.kind, AssetKind::Object);
+    assert_eq!(shadowed.pack, pack_id("Sci-Fi - Space Colony - Ocean"));
+    for tag in [
+        "Sci-Fi",
+        "Buildings and Structures",
+        "Space Colony - Ocean",
+        "Shadowed",
+    ] {
+        assert!(
+            shadowed.tags.contains(tag),
+            "missing tag {tag}: {:?}",
+            shadowed.tags
+        );
+    }
+    // 256 pixels per cell: a 512 x 768 image is 2 x 3 cells.
+    let size = shadowed.metrics.size.unwrap();
+    assert!((size.width - 2.0).abs() < 1e-9 && (size.height - 3.0).abs() < 1e-9);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn pack_ids_are_stable_and_eight_characters() {
+    let id = pack_id("Sci-Fi - Space Colony - Ocean");
+    assert_eq!(id.len(), 8);
+    assert_eq!(id, pack_id("Sci-Fi - Space Colony - Ocean"));
+    assert_ne!(id, pack_id("Sci-Fi - Space Colony - Dark"));
+}
+
+#[test]
+fn the_library_tags_packs_by_genre_and_skips_locked_packs() {
+    use dd_pack::pck::{Content, Entry, write_pck};
+
+    let root = scratch("catalog");
+    let library = root.join("library");
+    write_png(
+        &library.join("Sci-Fi/Furniture/Benches/Bench.png"),
+        256,
+        256,
+    );
+    let plans = plan_library(&library, "Unknown", "").unwrap();
+    let packs = library.join("Sci-Fi/_Dungeondraft Packs/Library");
+    std::fs::create_dir_all(&packs).unwrap();
+    build(&plans[0], &packs.join(file_name(&plans[0])), false, false).unwrap();
+
+    // A bought pack whose author forbids third-party reading.
+    let locked = library.join("Fantasy/_Dungeondraft Packs/Someone/locked.dungeondraft_pack");
+    std::fs::create_dir_all(locked.parent().unwrap()).unwrap();
+    let manifest = br#"{"name": "Locked", "id": "LOCKED01", "allow_3rd_party_mapping_software_to_read": false}"#;
+    write_pck(
+        &[
+            Entry {
+                path: "res://packs/LOCKED01.json".to_owned(),
+                content: Content::Bytes(manifest.to_vec()),
+            },
+            Entry {
+                path: "res://packs/LOCKED01/pack.json".to_owned(),
+                content: Content::Bytes(manifest.to_vec()),
+            },
+        ],
+        &locked,
+    )
+    .unwrap();
+
+    let config = dd_setup::Config {
+        library: vec![library.clone()],
+        ..dd_setup::Config::default()
+    };
+    let catalog = config.build_catalog().unwrap();
+    assert_eq!(catalog.len(), 1);
+    // The genre/category filter Claude uses: every asset tagged Sci-Fi and Furniture.
+    let query = dd_catalog::AssetQuery {
+        tags: vec!["sci-fi".to_owned(), "Furniture".to_owned()],
+        ..dd_catalog::AssetQuery::default()
+    };
+    let found = catalog.search(&query);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].tags.contains("Benches"), "{:?}", found[0].tags);
+    let _ = std::fs::remove_dir_all(&root);
+}

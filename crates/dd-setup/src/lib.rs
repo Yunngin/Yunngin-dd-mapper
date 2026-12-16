@@ -3,5 +3,7 @@
 
 pub mod adapters;
 mod config;
+pub mod library;
 
 pub use config::{Config, SOURCE_OPTIONS};
+pub use library::{LibraryPack, library_packs};

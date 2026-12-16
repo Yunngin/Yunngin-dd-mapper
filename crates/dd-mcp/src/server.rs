@@ -1,6 +1,6 @@
 //! The MCP server: tools, resources and prompts over a [`Workspace`].
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine as _;
@@ -28,7 +28,8 @@ use crate::params::{
     DEFAULT_PIXELS_PER_CELL, DoorAddParams, FloorPaintParams, LayoutGenerateParams, LightAddParams,
     MapAmbientParams, MapBackgroundParams, MapIdParams, MapNewParams, MapOpenParams,
     MapPreviewParams, MapSaveParams, PathAddParams, PatternAddParams, PropPlaceParams,
-    PropRemoveParams, PropScatterParams, RoomAddParams, TerrainPaintParams, WallAddParams,
+    PropRemoveParams, PropScatterParams, RoomAddParams, StructureAddParams, TerrainPaintParams,
+    WallAddParams,
 };
 
 const SERVER_NAME: &str = "dd-mapper";
@@ -42,6 +43,8 @@ const DEFAULT_SETTING: &str = "fantasy";
 #[derive(Clone)]
 pub struct DdMapperServer {
     workspace: Arc<Mutex<Workspace>>,
+    /// The only folder maps may be saved in, when set.
+    output: Option<PathBuf>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -50,8 +53,16 @@ impl DdMapperServer {
     pub fn new(workspace: Workspace) -> Self {
         Self {
             workspace: Arc::new(Mutex::new(workspace)),
+            output: None,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// Keeps every saved map inside `output`.
+    #[must_use]
+    pub fn with_output(mut self, output: Option<PathBuf>) -> Self {
+        self.output = output;
+        self
     }
 
     fn with_workspace<T>(&self, action: impl FnOnce(&mut Workspace) -> T) -> T {
@@ -167,6 +178,18 @@ merges with rooms. Returns the wall id (W0...)."
     fn wall_add(&self, Parameters(params): Parameters<WallAddParams>) -> CallToolResult {
         let (map, request) = params.into_request();
         reply(self.with_workspace(|workspace| workspace.add_wall(&map, &request)))
+    }
+
+    #[tool(
+        description = "Build cover by design out of free-standing walls: an L wall, a U wall \
+(bunker, alcove), a wall with breaches, a room inside a room with doorways, or a broken \
+barricade line. Lay these out so that every fighting position has something to hide behind \
+and no lane is open end to end. Returns the wall ids (W0...), which take doors like any wall."
+    )]
+    fn structure_add(&self, Parameters(params): Parameters<StructureAddParams>) -> CallToolResult {
+        let (map, request) = params.into_request();
+        let walls = self.with_workspace(|workspace| workspace.add_structure(&map, &request));
+        reply(walls.map(|ids| format!("Built {} wall(s): {}.", ids.len(), ids.join(", "))))
     }
 
     #[tool(
@@ -308,9 +331,13 @@ black, doors in orange, props as blue boxes, with R/D/P ids. Look at it after ea
 
     #[tool(description = "Write a map to a .dungeondraft_map file, to open in Dungeondraft.")]
     fn map_save(&self, Parameters(params): Parameters<MapSaveParams>) -> CallToolResult {
-        let destination = Path::new(&params.path);
-        let saved = self.with_workspace(|workspace| workspace.save(&params.map_id, destination));
-        reply(saved.map(|()| format!("Saved {} to {}.", params.map_id, params.path)))
+        let destination =
+            match save_destination(self.output.as_deref(), &params.path, params.overwrite) {
+                Ok(destination) => destination,
+                Err(reason) => return CallToolResult::error(vec![ContentBlock::text(reason)]),
+            };
+        let saved = self.with_workspace(|workspace| workspace.save(&params.map_id, &destination));
+        reply(saved.map(|()| format!("Saved {} to {}.", params.map_id, destination.display())))
     }
 
     #[tool(
@@ -532,4 +559,95 @@ fn warnings_text(warnings: &[String]) -> String {
         return "No warning.".to_owned();
     }
     warnings.join("\n")
+}
+
+/// Where a map may be saved: a `.dungeondraft_map` file (the extension is added when
+/// missing), never through `..`, inside the output folder when one is set, and never over
+/// an existing file unless asked.
+///
+/// # Errors
+/// Returns why the path is refused, worded for the model.
+pub fn save_destination(
+    output: Option<&Path>,
+    path: &str,
+    overwrite: bool,
+) -> Result<PathBuf, String> {
+    let mut destination = PathBuf::from(path);
+    if destination
+        .components()
+        .any(|part| matches!(part, std::path::Component::ParentDir))
+    {
+        return Err(format!(
+            "`{path}` climbs out with `..`; give a plain file name"
+        ));
+    }
+    match destination.extension().and_then(|e| e.to_str()) {
+        None => {
+            destination.set_extension("dungeondraft_map");
+        }
+        Some("dungeondraft_map") => {}
+        Some(other) => {
+            return Err(format!(
+                "maps are saved as .dungeondraft_map files, not .{other}"
+            ));
+        }
+    }
+    if let Some(folder) = output {
+        if destination.is_relative() {
+            destination = folder.join(destination);
+        } else if !destination.starts_with(folder) {
+            return Err(format!(
+                "maps are saved in {}; give a file name or a path inside it",
+                folder.display()
+            ));
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+    }
+    if destination.exists() && !overwrite {
+        return Err(format!(
+            "{} already exists; choose another name or pass overwrite=true",
+            destination.display()
+        ));
+    }
+    Ok(destination)
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::save_destination;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn keeps_maps_in_the_output_folder() {
+        let out = std::env::temp_dir().join(format!("dd-mcp-save-{}", std::process::id()));
+        let folder = Some(out.as_path());
+        assert_eq!(
+            save_destination(folder, "outpost", false).unwrap(),
+            out.join("outpost.dungeondraft_map")
+        );
+        assert!(save_destination(folder, "../escape.dungeondraft_map", false).is_err());
+        assert!(save_destination(folder, "notes.txt", false).is_err());
+        let outside = if cfg!(windows) {
+            "C:\\Windows\\x.dungeondraft_map"
+        } else {
+            "/etc/x.dungeondraft_map"
+        };
+        assert!(save_destination(folder, outside, false).is_err());
+        let existing = out.join("taken.dungeondraft_map");
+        std::fs::write(&existing, "{}").unwrap();
+        assert!(save_destination(folder, "taken", false).is_err());
+        assert_eq!(save_destination(folder, "taken", true).unwrap(), existing);
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn without_an_output_folder_paths_are_taken_as_given() {
+        assert_eq!(
+            save_destination(None, "a/b", false).unwrap(),
+            PathBuf::from("a/b.dungeondraft_map")
+        );
+        assert!(Path::new("a/b.dungeondraft_map").is_relative());
+    }
 }

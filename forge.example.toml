@@ -1,0 +1,19 @@
+# dd-mcp / dd-mapper configuration for this library.
+# Copy to forge.toml, adjust, and start the tools with:  --config forge.toml
+# Relative paths start at this file's folder.
+
+# Every pack below these folders is indexed, at any depth, and tagged with the genre folder
+# it sits in (Sci-Fi, Fantasy, Modern, Post-Apocalyptic, Horror, Nature...).
+library = ["F:/Dungeondraft Assets"]
+
+# Dungeondraft's own assets (Dungeondraft.pck). Check where Dungeondraft is installed.
+packs = ["C:/Program Files/Dungeondraft"]
+
+# Maps saved by Dungeondraft, to learn exact door widths and prop sizes. Optional.
+# maps = ["F:/Dungeondraft Maps/Reference"]
+
+# Hand-written asset notes. Optional.
+# catalog = "catalog.toml"
+
+# The only folder Claude may save maps in. It never overwrites a map unless asked.
+output = "F:/Dungeondraft Maps"

@@ -5,6 +5,7 @@ use dd_app::{
     Generator, LayoutRequest, LightRequest, NaturalShape, PathRequest, PatternArea, PatternRequest,
     PropRequest, RoomRequest, ScatterRequest, Shape, TerrainRequest, WallRequest,
 };
+use dd_app::{Gap, Opening, Side, StructureRequest, StructureShape};
 use dd_catalog::{AssetKind, AssetQuery};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -274,8 +275,12 @@ pub struct MapPreviewParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct MapSaveParams {
     pub map_id: String,
-    /// Destination `.dungeondraft_map` file.
+    /// Destination `.dungeondraft_map` file. With an output folder configured, a relative
+    /// path or file name lands in it, and paths outside it are refused.
     pub path: String,
+    /// Replace an existing file. Default false: saving never silently overwrites.
+    #[serde(default)]
+    pub overwrite: bool,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
@@ -649,6 +654,181 @@ impl TerrainPaintParams {
             falloff: self.falloff.unwrap_or(DEFAULT_FALLOFF),
             roughness: self.roughness.unwrap_or(DEFAULT_ROUGHNESS),
             seed: self.seed,
+        };
+        (self.map_id, request)
+    }
+}
+
+/// A side of a rectangle.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SideParam {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl From<SideParam> for Side {
+    fn from(side: SideParam) -> Self {
+        match side {
+            SideParam::Top => Side::Top,
+            SideParam::Right => Side::Right,
+            SideParam::Bottom => Side::Bottom,
+            SideParam::Left => Side::Left,
+        }
+    }
+}
+
+/// An opening along a wall path: `width` cells, starting `at` cells from its first point.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+pub struct GapParam {
+    pub at: i32,
+    pub width: i32,
+}
+
+/// An opening (doorway, window gap) in one side of an inner room.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+pub struct OpeningParam {
+    pub side: SideParam,
+    /// Cells from the side's left end (top, bottom) or top end (left, right). Default 0.
+    #[serde(default)]
+    pub offset: i32,
+    /// Width in cells. Default 1.
+    #[serde(default = "one_cell")]
+    pub width: i32,
+}
+
+fn one_cell() -> i32 {
+    1
+}
+
+/// A structure laid out on grid vertices. Choose one `kind`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StructureParam {
+    /// Two arms meeting at `corner`: cover from two directions. Negative arm lengths
+    /// point left (x) or up (y).
+    LWall {
+        corner: [i32; 2],
+        x_arm: i32,
+        y_arm: i32,
+    },
+    /// Three sides of a `width` x `height` rectangle at `origin`, the `open` side left out:
+    /// a bunker, alcove or firing nook.
+    UWall {
+        origin: [i32; 2],
+        width: i32,
+        height: i32,
+        open: SideParam,
+    },
+    /// Any polyline of horizontal and vertical segments, with gaps measured in cells along
+    /// it from its first point: a half-ruined wall, a wall with breaches.
+    Wall {
+        points: Vec<[i32; 2]>,
+        #[serde(default)]
+        gaps: Vec<GapParam>,
+    },
+    /// A closed rectangle of walls with openings: a room inside a room, an office in a
+    /// warehouse, a guard booth.
+    InnerRoom {
+        origin: [i32; 2],
+        width: i32,
+        height: i32,
+        #[serde(default)]
+        openings: Vec<OpeningParam>,
+    },
+    /// A straight line of `segment`-cell wall pieces with `gap`-cell openings between them:
+    /// barricades, jersey barriers, a broken fence line.
+    BrokenLine {
+        from: [i32; 2],
+        to: [i32; 2],
+        segment: i32,
+        gap: i32,
+    },
+}
+
+impl From<StructureParam> for StructureShape {
+    fn from(param: StructureParam) -> Self {
+        let v = |[x, y]: [i32; 2]| (x, y);
+        match param {
+            StructureParam::LWall {
+                corner,
+                x_arm,
+                y_arm,
+            } => Self::LWall {
+                corner: v(corner),
+                x_arm,
+                y_arm,
+            },
+            StructureParam::UWall {
+                origin,
+                width,
+                height,
+                open,
+            } => Self::UWall {
+                origin: v(origin),
+                width,
+                height,
+                open: open.into(),
+            },
+            StructureParam::Wall { points, gaps } => Self::Wall {
+                points: points.into_iter().map(v).collect(),
+                gaps: gaps
+                    .into_iter()
+                    .map(|g| Gap {
+                        at: g.at,
+                        width: g.width,
+                    })
+                    .collect(),
+            },
+            StructureParam::InnerRoom {
+                origin,
+                width,
+                height,
+                openings,
+            } => Self::InnerRoom {
+                origin: v(origin),
+                width,
+                height,
+                openings: openings
+                    .into_iter()
+                    .map(|o| Opening {
+                        side: o.side.into(),
+                        offset: o.offset,
+                        width: o.width,
+                    })
+                    .collect(),
+            },
+            StructureParam::BrokenLine {
+                from,
+                to,
+                segment,
+                gap,
+            } => Self::BrokenLine {
+                from: v(from),
+                to: v(to),
+                segment,
+                gap,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct StructureAddParams {
+    pub map_id: String,
+    /// The structure to build.
+    pub shape: StructureParam,
+    /// Asset path of a wall texture (`catalog_search` kind `wall`).
+    pub wall: String,
+}
+
+impl StructureAddParams {
+    pub fn into_request(self) -> (String, StructureRequest) {
+        let request = StructureRequest {
+            shape: self.shape.into(),
+            wall: self.wall,
         };
         (self.map_id, request)
     }

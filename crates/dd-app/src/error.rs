@@ -6,6 +6,7 @@ use dd_domain::{
 use thiserror::Error;
 
 use crate::PortError;
+use crate::structures::StructureError;
 
 /// What went wrong, worded so that the caller knows how to fix the request.
 #[derive(Debug, Clone, PartialEq, Error)]
@@ -53,6 +54,8 @@ pub enum AppError {
     TerrainFull,
     #[error("give at least one object asset to scatter")]
     NothingToScatter,
+    #[error(transparent)]
+    Structure(#[from] StructureError),
     #[error(transparent)]
     Grid(#[from] GridError),
     #[error(transparent)]
