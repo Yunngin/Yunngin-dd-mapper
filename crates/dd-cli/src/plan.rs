@@ -51,6 +51,13 @@
 //! [[wall]]                     # W0, W1...
 //! points = [[6, 1], [6, 9]]
 //!
+//! [[structure]]                # cover by design; its walls get the next W ids
+//! kind = "inner_room"          # l_wall, u_wall, wall, inner_room, broken_line
+//! origin = [2, 2]
+//! width = 4
+//! height = 3
+//! openings = [{ side = "bottom", offset = 1, width = 2 }]
+//!
 //! [[door]]                     # on a room (R0) or a wall (W0)
 //! on = "W0"
 //! at = [6, 2.5]
@@ -97,7 +104,8 @@ use anyhow::Context as _;
 use dd_app::{
     CaveNetwork, CaveRequest, DEFAULT_MARGIN, DEFAULT_MIN_ROOM, DoorRequest, FloorRequest,
     Generator, LayoutRequest, LightRequest, NaturalShape, PathRequest, PatternArea, PatternRequest,
-    PropRequest, RoomRequest, ScatterRequest, Shape, TerrainRequest, WallRequest, Workspace,
+    PropRequest, RoomRequest, ScatterRequest, Shape, StructureRequest, StructureShape,
+    TerrainRequest, WallRequest, Workspace,
 };
 use serde::Deserialize;
 
@@ -113,6 +121,8 @@ pub struct Plan {
     room: Vec<RoomPlan>,
     #[serde(default)]
     wall: Vec<WallPlan>,
+    #[serde(default)]
+    structure: Vec<StructurePlan>,
     #[serde(default)]
     door: Vec<DoorPlan>,
     #[serde(default)]
@@ -279,6 +289,14 @@ struct WallPlan {
     wall: Option<String>,
 }
 
+/// A structure (`kind` and its fields), with an optional wall texture.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+struct StructurePlan {
+    #[serde(flatten)]
+    shape: StructureShape,
+    wall: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DoorPlan {
@@ -432,6 +450,10 @@ impl Plan {
             workspace.add_wall(map, &wall.request(style)?)?;
             Ok(())
         })?;
+        each(&self.structure, "structure", |structure| {
+            workspace.add_structure(map, &structure.request(style)?)?;
+            Ok(())
+        })?;
         each(&self.door, "door", |door| {
             workspace.add_door(map, &door.request(style)?)?;
             Ok(())
@@ -576,6 +598,15 @@ impl RoomPlan {
             shape: (&self.shape).into(),
             pillars: self.pillars.iter().map(Shape::from).collect(),
             floor: styled(self.floor.as_ref(), style.floor.as_ref(), "floor")?,
+            wall: styled(self.wall.as_ref(), style.wall.as_ref(), "wall")?,
+        })
+    }
+}
+
+impl StructurePlan {
+    fn request(&self, style: &Style) -> anyhow::Result<StructureRequest> {
+        Ok(StructureRequest {
+            shape: self.shape.clone(),
             wall: styled(self.wall.as_ref(), style.wall.as_ref(), "wall")?,
         })
     }
@@ -838,6 +869,51 @@ outline = true
         ] {
             assert!(description.contains(expected), "{expected}\n{description}");
         }
+    }
+
+    #[test]
+    fn builds_cover_structures_whose_walls_take_doors() {
+        let (workspace, map) = build(
+            r#"
+[map]
+width = 24
+height = 16
+
+[[room]]
+shape = { type = "rectangle", x = 1, y = 1, width = 20, height = 12 }
+
+[[structure]]
+kind = "inner_room"
+origin = [4, 4]
+width = 5
+height = 4
+openings = [{ side = "bottom", offset = 1, width = 2 }]
+
+[[structure]]
+kind = "l_wall"
+corner = [14, 5]
+x_arm = 3
+y_arm = 3
+
+[[structure]]
+kind = "broken_line"
+from = [3, 10]
+to = [18, 10]
+segment = 2
+gap = 1
+
+[[door]]
+on = "W0"
+at = [6.5, 4]
+"#,
+        )
+        .unwrap();
+        let description = workspace.describe(&map).unwrap();
+        // The inner room (W0), the L (W1) and five barricade pieces (W2 to W6).
+        for expected in ["W0:", "W1:", "W6:", "D0: on W0"] {
+            assert!(description.contains(expected), "{expected}\n{description}");
+        }
+        assert!(!description.contains("W7:"), "{description}");
     }
 
     #[test]

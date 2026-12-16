@@ -4,7 +4,7 @@ pub const INSTRUCTIONS: &str = "\
 Designs Dungeondraft maps on a grid of cells (one cell = 5 feet). \
 Find assets with catalog_search, create a map with map_new (or open one saved by \
 Dungeondraft with map_open, or draw a whole building with layout_generate), then add rooms, \
-partitions (wall_add), doors, props, lights (light_add), floor patterns (pattern_add), \
+partitions (wall_add), cover structures (structure_add), doors, props, lights (light_add), floor patterns (pattern_add), \
 clutter (prop_scatter), a floor per room (floor_paint) and a background \
 (map_background), and dim the ambient light (map_ambient). Check your work \
 with map_preview (an image with R/W/D/P/L ids) and map_describe, fix it, run map_validate, and \
@@ -73,6 +73,14 @@ pillars for columns and solid blocks.
 5. Split the building into rooms with wall_add: partitions are open walls \
 that never merge. Then add doors with door_add, on a room's outer walls (R0) \
 or on a partition (W0), at a point on that wall.
+5b. Where fights happen, build the cover into the layout instead of hoping props \
+provide it: structure_add lays L walls, U walls (bunkers, alcoves), walls with \
+breaches, rooms inside rooms with doorways, and broken barricade lines. Break up \
+every long sightline (no open lane wall to wall), leave each fighting position \
+something to hide behind within 2 to 3 cells, give more than one route between \
+key spots, and make heights (catwalks, platforms, towers, reached by stairs or \
+ladders) the reward for a riskier, exposed approach. Large props (a couch, a \
+crate stack, a vehicle) then add cover where the walls leave gaps.
 6. Call map_preview and map_describe. Give every room a purpose before \
 furnishing it: an empty room reads as bare floor.
 7. Floors: give rooms their own tileset with floor_paint, within one family of \

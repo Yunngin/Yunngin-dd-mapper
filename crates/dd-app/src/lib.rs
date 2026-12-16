@@ -12,6 +12,7 @@ mod ids;
 mod ports;
 mod requests;
 mod scatter;
+mod structures;
 mod terrain;
 mod validate;
 mod workspace;
@@ -26,5 +27,8 @@ pub use requests::{
     RoomRequest, Shape, WallRequest,
 };
 pub use scatter::{ScatterReport, ScatterRequest};
+pub use structures::{
+    Gap, Opening, Side, StructureError, StructureRequest, StructureShape, Vertex,
+};
 pub use terrain::TerrainRequest;
 pub use workspace::{OpenReport, RoomReport, Workspace};

@@ -169,6 +169,7 @@ async fn lists_the_design_tools() {
             "prop_remove",
             "prop_scatter",
             "room_add",
+            "structure_add",
             "terrain_paint",
             "wall_add",
         ]

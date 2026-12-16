@@ -1,0 +1,27 @@
+name: Windows build
+
+# Builds dd-mcp.exe, dd-mapper.exe and dd-pack.exe on Windows and offers them as a
+# download on the run's page (Actions > Windows build > the run > Artifacts).
+on:
+  push:
+    branches: [main, keith-fork]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dd-forge-windows
+          path: |
+            target/release/dd-mcp.exe
+            target/release/dd-mapper.exe
+            target/release/dd-pack.exe
+            forge.example.toml
+            FORK.md

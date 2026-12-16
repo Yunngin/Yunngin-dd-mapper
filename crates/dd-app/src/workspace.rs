@@ -19,6 +19,7 @@ use crate::ids::{
     WallOwner, door_label, light_label, map_label, parse_map, parse_prop, parse_wall_owner,
     partition_label, pattern_label, prop_label, room_label, track_label,
 };
+use crate::structures::StructureRequest;
 use crate::validate::{uncolored_props, validate};
 
 /// The tag Dungeondraft gives the assets it lets color.
@@ -219,6 +220,34 @@ impl Workspace {
         let partition = Partition::new(points, wall)?;
         let id = self.map_mut(map)?.add_partition(partition)?;
         Ok(partition_label(id))
+    }
+
+    /// Builds a structure (an L or U wall, a wall with gaps, a room inside a room, a
+    /// broken barricade line) out of free-standing walls, and returns their ids.
+    ///
+    /// The shape is checked before any wall is added; a wall outside the map still
+    /// stops the build where it fails.
+    ///
+    /// # Errors
+    /// Fails on an invalid shape, an unknown map or wall asset, or points outside the map.
+    pub fn add_structure(
+        &mut self,
+        map: &str,
+        request: &StructureRequest,
+    ) -> Result<Vec<String>, AppError> {
+        let lines = request.shape.polylines()?;
+        lines
+            .into_iter()
+            .map(|points| {
+                self.add_wall(
+                    map,
+                    &WallRequest {
+                        points,
+                        wall: request.wall.clone(),
+                    },
+                )
+            })
+            .collect()
     }
 
     /// Puts a door on the wall point of the room nearest to the requested position.

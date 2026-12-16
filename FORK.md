@@ -1,0 +1,55 @@
+# Keith's fork of dd-mapper
+
+Upstream: <https://github.com/doomtr666/dd-mapper> (MIT). This fork plugs it into the asset
+library sorted on `F:\Dungeondraft Assets` (`Genre\Category\Set\[Shadowed|Shadowless]\image`).
+
+## What the fork adds
+
+| Piece | Where | What it does |
+|---|---|---|
+| `dd-pack` | `crates/dd-pack` | Builds `.dungeondraft_pack` files from the loose library images: one pack per genre and set, images under `textures/objects/<Category>/<Set>/`, tagged with genre, category, set and Shadowed/Shadowless, 64 x 64 browser thumbnails, third-party reading allowed. Pack ids are stable, so rebuilding a pack never breaks saved maps. |
+| Library source | `crates/dd-setup/src/library.rs` | `--library <dir>` indexes every pack below a folder at any depth and tags it with its genre folder, so `catalog_search` can filter `Sci-Fi` + `Furniture` across built and bought packs. Packs that forbid third-party reading are skipped with a warning instead of stopping the catalog. |
+| Config file | `--config forge.toml` | All source options in one file (see `forge.example.toml`). |
+| Safe saving | `dd-mcp` `map_save` | Only `.dungeondraft_map` files, never through `..`, only inside `output` when set, never over an existing file unless `overwrite=true`. |
+| Structures | `crates/dd-app/src/structures.rs`, tool `structure_add`, plan `[[structure]]` | Cover by design: `l_wall`, `u_wall`, `wall` with gaps, `inner_room` with openings (a room inside a room), `broken_line` barricades. Each becomes free-standing walls that take doors. |
+| Design guidance | `crates/dd-mcp/src/guidance.rs` step 5b | Tells the model to build cover into the layout: break long sightlines, cover within 2-3 cells of every fighting position, several routes, heights as an exposed reward. |
+| Windows build | `.github/workflows/windows-build.yml` | Builds the three `.exe` files on GitHub and offers them as a download. |
+
+Assets carry no tactical values: cover comes from how the map is laid out.
+
+## Use
+
+1. Build the packs (dry run first; it prints what it would build):
+
+   ```
+   dd-pack library "F:\Dungeondraft Assets" --out "F:\Dungeondraft Assets\_Built Packs" --author Keith --dry-run
+   dd-pack library "F:\Dungeondraft Assets" --out "F:\Dungeondraft Assets\_Built Packs" --author Keith --only "Space Colony"
+   ```
+
+   Open one built pack in Dungeondraft before building them all.
+
+2. Copy `forge.example.toml` to `forge.toml` and adjust the paths.
+
+3. Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`):
+
+   ```json
+   {
+     "mcpServers": {
+       "dd-mapper": {
+         "command": "C:\\dd-forge\\dd-mcp.exe",
+         "args": ["--config", "C:\\dd-forge\\forge.toml"]
+       }
+     }
+   }
+   ```
+
+   Restart Claude Desktop, then ask for a map.
+
+4. Without Claude: `dd-mapper generate plan.toml --out map.dungeondraft_map --config forge.toml`.
+
+## Still to verify on the real library
+
+- Dungeondraft loads the packs `dd-pack` builds (format measured on a pack made by
+  Dungeondraft; tested here by reading them back with dd-mapper's reader).
+- How Dungeondraft finds packs spread over several folders (it may want them in one).
+- Load time and memory with very large packs (some building sets are several GB).

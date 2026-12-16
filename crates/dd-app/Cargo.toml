@@ -11,6 +11,7 @@ publish.workspace = true
 dd-catalog.workspace = true
 dd-domain.workspace = true
 dd-gen.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [lints]
