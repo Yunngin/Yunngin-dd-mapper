@@ -3,8 +3,9 @@
 //! The library is sorted `Genre\...`, so each pack found under a genre folder is tagged with
 //! that genre (`Sci-Fi`, `Fantasy`...): `catalog_search --tag Sci-Fi` then spans the packs
 //! built from loose images and the bought packs alike. Folders starting with `_` are
-//! searched too but give no genre. A pack whose author forbids third-party reading is
-//! skipped with a warning instead of stopping the whole catalog.
+//! searched too but give no genre. A pack that cannot be read is skipped with a warning
+//! instead of stopping the whole catalog: one whose author forbids third-party reading,
+//! an older one whose `pack.json` does not say (treated as a no), or a damaged one.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -45,10 +46,6 @@ impl LibraryPack {
     }
 }
 
-fn forbids_reading(error: &SourceError) -> bool {
-    error.reason.contains("does not allow third-party")
-}
-
 impl AssetSource for LibraryPack {
     fn assets(&self) -> Result<Vec<Asset>, SourceError> {
         match self.source.assets() {
@@ -58,18 +55,33 @@ impl AssetSource for LibraryPack {
                 }
                 Ok(assets)
             }
-            Err(error) if forbids_reading(&error) => {
+            Err(error) => {
                 if let Ok(mut reason) = self.skipped.lock() {
-                    *reason = Some(error.reason.clone());
+                    *reason = Some(explain(&error.reason));
                 }
                 Ok(Vec::new())
             }
-            Err(error) => Err(error),
         }
     }
 
     fn packs(&self) -> Result<Vec<PackInfo>, SourceError> {
-        self.source.packs()
+        if self.skipped().is_some() {
+            return Ok(Vec::new());
+        }
+        Ok(self.source.packs().unwrap_or_default())
+    }
+}
+
+/// A plain reason for a skipped pack.
+fn explain(reason: &str) -> String {
+    if reason.contains("allow_3rd_party_mapping_software_to_read") {
+        "its pack.json does not say whether mapping tools may read it (an older pack), so it \
+         is treated as a no"
+            .to_owned()
+    } else if reason.contains("does not allow third-party") {
+        "its author does not allow mapping tools to read it".to_owned()
+    } else {
+        reason.to_owned()
     }
 }
 

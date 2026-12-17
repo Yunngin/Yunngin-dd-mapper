@@ -139,6 +139,25 @@ fn the_library_tags_packs_by_genre_and_skips_locked_packs() {
     )
     .unwrap();
 
+    // An older pack whose pack.json predates the third-party setting.
+    let old = library.join("Fantasy/_Dungeondraft Packs/2MT/old.dungeondraft_pack");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    let old_manifest = br#"{"name": "Old", "id": "OLDPACK1", "version": "1", "author": "2MT"}"#;
+    write_pck(
+        &[
+            Entry {
+                path: "res://packs/OLDPACK1.json".to_owned(),
+                content: Content::Bytes(old_manifest.to_vec()),
+            },
+            Entry {
+                path: "res://packs/OLDPACK1/pack.json".to_owned(),
+                content: Content::Bytes(old_manifest.to_vec()),
+            },
+        ],
+        &old,
+    )
+    .unwrap();
+
     let config = dd_setup::Config {
         library: vec![library.clone()],
         ..dd_setup::Config::default()
