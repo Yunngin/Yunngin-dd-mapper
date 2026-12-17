@@ -1,0 +1,8 @@
+# Size factors for dd-pack --scales: each set's images are shrunk by its factor when packed,
+# so they land at Dungeondraft's 256 pixels per 5-ft cell. The library files are not touched.
+# Keys: "Set" (any genre) or "Genre - Set" (one genre). 1.0 = as drawn; never above 1.
+default = 1.0
+
+[sets]
+# Measured in Dungeondraft: a bench placed at about 5 x 2.5 cells; a bench is about 1 cell long.
+"Futuristic Benches" = 0.25

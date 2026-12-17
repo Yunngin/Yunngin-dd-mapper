@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use dd_catalog::AssetKind;
 use dd_catalog_io::assets_from_archive;
-use dd_pack::{build, file_name, pack_id, plan_library};
+use dd_pack::{Scales, build, file_name, pack_id, plan_library};
 
 fn write_png(path: &Path, width: u32, height: u32) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -52,7 +52,7 @@ fn library_packs_are_tagged_sized_and_readable_by_dd_mapper() {
     );
     write_png(&library.join("_Catalog/ignored.png"), 8, 8);
 
-    let plans = plan_library(&library, "Keith", "").unwrap();
+    let plans = plan_library(&library, "Unknown", "", &Scales::default()).unwrap();
     let names: Vec<&str> = plans.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(
         names,
@@ -115,7 +115,7 @@ fn the_library_tags_packs_by_genre_and_skips_locked_packs() {
         256,
         256,
     );
-    let plans = plan_library(&library, "Keith", "").unwrap();
+    let plans = plan_library(&library, "Unknown", "", &Scales::default()).unwrap();
     let packs = library.join("Sci-Fi/_Dungeondraft Packs/Library");
     std::fs::create_dir_all(&packs).unwrap();
     build(&plans[0], &packs.join(file_name(&plans[0])), false, false).unwrap();
@@ -153,5 +153,48 @@ fn the_library_tags_packs_by_genre_and_skips_locked_packs() {
     let found = catalog.search(&query);
     assert_eq!(found.len(), 1);
     assert!(found[0].tags.contains("Benches"), "{:?}", found[0].tags);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn scaled_sets_are_shrunk_in_the_pack_and_measure_smaller() {
+    let root = scratch("scaled");
+    let library = root.join("library");
+    // A bench drawn four times too big: 1024 x 512 pixels would be 4 x 2 cells.
+    write_png(
+        &library.join("Sci-Fi/Furniture/Futuristic Benches/Shadowed/Bench.png"),
+        1024,
+        512,
+    );
+    let scales: Scales = toml::from_str("[sets]\n\"Futuristic Benches\" = 0.25\n").unwrap();
+    let plans = plan_library(&library, "Unknown", "", &scales).unwrap();
+    assert!((plans[0].images[0].scale - 0.25).abs() < 1e-12);
+    let out = root.join(file_name(&plans[0]));
+    let report = build(&plans[0], &out, true, false).unwrap();
+    assert_eq!((report.images, report.thumbnails), (1, 1));
+    let assets = assets_from_archive(&mut File::open(&out).unwrap()).unwrap();
+    let size = assets[0].metrics.size.unwrap();
+    assert!(
+        (size.width - 1.0).abs() < 1e-9 && (size.height - 0.5).abs() < 1e-9,
+        "{size:?}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn scales_files_refuse_enlarging() {
+    let root = scratch("scales-file");
+    let file = root.join("scales.toml");
+    std::fs::write(&file, "[sets]\n\"Benches\" = 2.0\n").unwrap();
+    assert!(Scales::read(&file).is_err());
+    std::fs::write(
+        &file,
+        "default = 1.0\n[sets]\n\"Sci-Fi - Benches\" = 0.5\n\"Benches\" = 0.25\n",
+    )
+    .unwrap();
+    let scales = Scales::read(&file).unwrap();
+    assert!((scales.of("Sci-Fi", "Benches") - 0.5).abs() < 1e-12);
+    assert!((scales.of("Modern", "Benches") - 0.25).abs() < 1e-12);
+    assert!((scales.of("Modern", "Lamps") - 1.0).abs() < 1e-12);
     let _ = std::fs::remove_dir_all(&root);
 }
