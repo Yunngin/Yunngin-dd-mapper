@@ -217,3 +217,47 @@ fn scales_files_refuse_enlarging() {
     assert!((scales.of("Modern", "Lamps") - 1.0).abs() < 1e-12);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn sizes_set_the_longest_side_in_cells_and_maps_add_a_scale_tag() {
+    let root = scratch("sizes");
+    let library = root.join("library");
+    // Auto-framed renders: a barrel and a table drawn at the same 1024 pixels.
+    write_png(
+        &library.join("Modern/Containers/TDV Props - Stylized/TDV1_1_barrel_1.png"),
+        1024,
+        1024,
+    );
+    write_png(
+        &library.join("Modern/Furniture/TDV Props - Stylized/TDV2_1_table_1.png"),
+        1024,
+        512,
+    );
+    write_png(
+        &library.join("Modern/Furniture/TDV Props - Stylized/TDV3_1_tankcontainer_1.png"),
+        2048,
+        512,
+    );
+    let scales: Scales = toml::from_str(
+        "[sizes]\n\"TDV Props*\" = 1.0\n\"TDV Props*/barrel\" = 0.5\n\"TDV Props*/tank\" = 2.0\n\"TDV Props*/tankcontainer\" = 4.0\n[maps]\n\"TDV Props*\" = \"Battle\"\n",
+    )
+    .unwrap();
+    let plans = plan_library(&library, "Unknown", "", &scales).unwrap();
+    let out = root.join(file_name(&plans[0]));
+    build(&plans[0], &out, true, false).unwrap();
+    let assets = assets_from_archive(&mut File::open(&out).unwrap()).unwrap();
+    let size_of = |name: &str| {
+        let asset = assets
+            .iter()
+            .find(|a| a.path.as_str().contains(name))
+            .unwrap();
+        assert!(asset.tags.contains("Battle Scale"), "{:?}", asset.tags);
+        let size = asset.metrics.size.unwrap();
+        (size.width, size.height)
+    };
+    // The longest side lands on the target; the longest matching keyword wins.
+    assert_eq!(size_of("barrel"), (0.5, 0.5));
+    assert_eq!(size_of("table"), (1.0, 0.5));
+    assert_eq!(size_of("tankcontainer"), (4.0, 1.0));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -33,16 +33,29 @@ pub struct PackImage {
     pub tags: Vec<String>,
     /// Size factor applied when packing: 0.25 makes each side a quarter as long.
     pub scale: f64,
+    /// Target length of the longest side in cells; overrides `scale` when set.
+    pub cells: Option<f64>,
 }
 
-/// Size factors per set, so that every set ends up at Dungeondraft's 256 pixels per cell.
+/// How large each set's images end up in the pack, and which map scale they are for.
+///
+/// Rendered asset sets are auto-framed: a bench and a skyscraper both come out about
+/// 1500 pixels across, so the size is given per set, or per kind of object, as the length
+/// of the image's longest side in grid cells (256 pixels each). Images are only ever shrunk.
 ///
 /// ```toml
-/// default = 1.0
-/// [sets]
-/// "Futuristic Benches" = 0.25          # any genre
-/// "Sci-Fi - Space Colony - Ocean" = 0.5  # one genre's set
+/// default = 1.0                          # factor for sets not listed anywhere
+/// [sets]                                 # a fixed factor
+/// "Futuristic Benches" = 0.25
+/// [sizes]                                # longest side in cells
+/// "Modern Benches" = 1.6                 # every image of a set
+/// "TDV Props*/barrel" = 0.5              # file names containing "barrel", in sets "TDV Props..."
+/// [maps]                                 # map scale, added as a tag "<value> Scale"
+/// "Tall Modern Buildings" = "City"
 /// ```
+///
+/// A set is named `"Set"`, `"Genre - Set"`, or by a prefix ending in `*`. For a size, a
+/// matching file-name keyword wins over the set alone, and the longest keyword wins.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scales {
@@ -50,6 +63,10 @@ pub struct Scales {
     pub default: f64,
     #[serde(default)]
     pub sets: BTreeMap<String, f64>,
+    #[serde(default)]
+    pub sizes: BTreeMap<String, f64>,
+    #[serde(default)]
+    pub maps: BTreeMap<String, String>,
 }
 
 fn one() -> f64 {
@@ -61,7 +78,17 @@ impl Default for Scales {
         Self {
             default: 1.0,
             sets: BTreeMap::new(),
+            sizes: BTreeMap::new(),
+            maps: BTreeMap::new(),
         }
+    }
+}
+
+/// Whether a key's set part names this genre's set.
+fn names_set(pattern: &str, genre: &str, set: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => set.starts_with(prefix) || format!("{genre} - {set}").starts_with(prefix),
+        None => pattern == set || pattern == format!("{genre} - {set}"),
     }
 }
 
@@ -69,8 +96,8 @@ impl Scales {
     /// Reads a scales file.
     ///
     /// # Errors
-    /// Fails when the file cannot be read, is not valid TOML, or holds a factor that is not
-    /// above 0 and at most 1 (packs only ever shrink images).
+    /// Fails when the file cannot be read, is not valid TOML, holds a factor that is not
+    /// above 0 and at most 1 (packs only ever shrink images), or a size that is not above 0.
     pub fn read(path: &Path) -> Result<Self, PackError> {
         let text = std::fs::read_to_string(path).map_err(|source| PackError::Read {
             path: path.to_owned(),
@@ -87,10 +114,19 @@ impl Scales {
                 )));
             }
         }
+        if let Some((name, cells)) = scales
+            .sizes
+            .iter()
+            .find(|(_, cells)| cells.is_nan() || **cells <= 0.0)
+        {
+            return Err(PackError::Scales(format!(
+                "{name} = {cells}: sizes must be above 0 cells"
+            )));
+        }
         Ok(scales)
     }
 
-    /// The factor of a genre's set: `"Genre - Set"`, then `"Set"`, then the default.
+    /// The fixed factor of a genre's set: `"Genre - Set"`, then `"Set"`, then the default.
     #[must_use]
     pub fn of(&self, genre: &str, set: &str) -> f64 {
         self.sets
@@ -98,6 +134,39 @@ impl Scales {
             .or_else(|| self.sets.get(set))
             .copied()
             .unwrap_or(self.default)
+    }
+
+    /// The target size in cells of one image, if a size applies to it.
+    #[must_use]
+    pub fn cells(&self, genre: &str, set: &str, file: &str) -> Option<f64> {
+        let file = file.to_lowercase();
+        let mut best: Option<(usize, f64)> = None;
+        let mut whole_set = None;
+        for (key, cells) in &self.sizes {
+            match key.split_once('/') {
+                Some((pattern, keyword)) => {
+                    let keyword = keyword.to_lowercase();
+                    if names_set(pattern, genre, set)
+                        && file.contains(&keyword)
+                        && best.is_none_or(|(length, _)| keyword.len() > length)
+                    {
+                        best = Some((keyword.len(), *cells));
+                    }
+                }
+                None if names_set(key, genre, set) => whole_set = Some(*cells),
+                None => {}
+            }
+        }
+        best.map(|(_, cells)| cells).or(whole_set)
+    }
+
+    /// The map scale of a genre's set, such as `City`.
+    #[must_use]
+    pub fn map(&self, genre: &str, set: &str) -> Option<&str> {
+        self.maps
+            .iter()
+            .find(|(key, _)| names_set(key, genre, set))
+            .map(|(_, map)| map.as_str())
     }
 }
 
@@ -182,6 +251,9 @@ pub fn plan_library(
                 for (source, size, below) in images_below(&set)? {
                     let mut tags =
                         vec![genre_name.clone(), category_name.clone(), set_name.clone()];
+                    if let Some(map) = scales.map(&genre_name, &set_name) {
+                        tags.push(format!("{map} Scale"));
+                    }
                     if let Some(variant) = below
                         .first()
                         .filter(|v| VARIANT_FOLDERS.contains(&v.as_str()))
@@ -205,6 +277,7 @@ pub fn plan_library(
                             inner,
                             tags,
                             scale: scales.of(&genre_name, &set_name),
+                            cells: scales.cells(&genre_name, &set_name, &file),
                         });
                 }
             }
@@ -255,6 +328,7 @@ pub fn plan_folder(
                 inner,
                 tags: all,
                 scale,
+                cells: None,
             }
         })
         .collect();
@@ -302,68 +376,15 @@ pub fn build(
     ];
     let mut report = BuildReport::default();
     let mut thumbs = Vec::new();
-    for image in &plan.images {
-        let res_path = format!("{root}/{}", image.inner);
-        let thumbnail_path = format!("{root}/thumbnails/{}", thumbnail::file_name(&res_path));
-        let is_png = image
-            .source
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("png"));
-        if image.scale < 1.0 {
-            // Shrunk images are decoded once and give their own thumbnail.
-            if !is_png {
-                return Err(PackError::Scale {
-                    path: image.source.clone(),
-                    reason: "only PNG images can be scaled".to_owned(),
-                });
-            }
-            let failed = |error: thumbnail::ThumbnailError| PackError::Scale {
-                path: image.source.clone(),
-                reason: error.to_string(),
-            };
-            let decoded = thumbnail::decode(&image.source).map_err(failed)?;
-            let small = thumbnail::scale(&decoded, image.scale).map_err(failed)?;
-            let bytes = thumbnail::encode(&small).map_err(failed)?;
-            report.images += 1;
-            report.bytes += bytes.len() as u64;
-            entries.push(Entry {
-                path: res_path,
-                content: Content::Bytes(bytes),
-            });
-            if thumbnails {
-                thumbs.push(Entry {
-                    path: thumbnail_path,
-                    content: Content::Bytes(thumbnail::of_image(&small).map_err(failed)?),
-                });
-            }
-            continue;
-        }
-        entries.push(Entry {
-            path: res_path.clone(),
-            content: Content::File {
-                path: image.source.clone(),
-                size: image.size,
-            },
-        });
+    for done in pack_images(plan, &root, thumbnails)? {
         report.images += 1;
-        report.bytes += image.size;
-        if thumbnails {
-            if !is_png {
-                report.thumbnail_failures.push((
-                    image.source.clone(),
-                    "only PNG thumbnails are made".to_owned(),
-                ));
-                continue;
-            }
-            match thumbnail::of_png(&image.source) {
-                Ok((png, _)) => thumbs.push(Entry {
-                    path: thumbnail_path,
-                    content: Content::Bytes(png),
-                }),
-                Err(error) => report
-                    .thumbnail_failures
-                    .push((image.source.clone(), error.to_string())),
-            }
+        report.bytes += done.bytes;
+        entries.push(done.entry);
+        if let Some(thumb) = done.thumbnail {
+            thumbs.push(thumb);
+        }
+        if let Some(failure) = done.thumbnail_failure {
+            report.thumbnail_failures.push(failure);
         }
     }
     report.thumbnails = thumbs.len();
@@ -373,6 +394,143 @@ pub fn build(
         source,
     })?;
     Ok(report)
+}
+
+/// One image ready for the archive.
+struct PackedImage {
+    entry: Entry,
+    bytes: u64,
+    thumbnail: Option<Entry>,
+    thumbnail_failure: Option<(PathBuf, String)>,
+}
+
+/// Prepares every image of a pack, on all processor cores, keeping the plan's order.
+fn pack_images(
+    plan: &PackPlan,
+    root: &str,
+    thumbnails: bool,
+) -> Result<Vec<PackedImage>, PackError> {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<Result<PackedImage, PackError>>>> =
+        Mutex::new((0..plan.images.len()).map(|_| None).collect());
+    let workers = std::thread::available_parallelism()
+        .map_or(4, std::num::NonZeroUsize::get)
+        .min(plan.images.len());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(image) = plan.images.get(index) else {
+                        break;
+                    };
+                    let done = pack_image(image, root, thumbnails);
+                    if let Ok(mut results) = results.lock() {
+                        results[index] = Some(done);
+                    }
+                }
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|done| done.unwrap_or_else(|| Err(PackError::Empty("lost image".to_owned()))))
+        .collect()
+}
+
+/// The pixel size of a PNG, read from its header only.
+fn png_size(path: &Path) -> Result<(u32, u32), thumbnail::ThumbnailError> {
+    let decoder = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path)?));
+    let info = decoder.read_info()?;
+    let header = info.info();
+    Ok((header.width, header.height))
+}
+
+fn pack_image(image: &PackImage, root: &str, thumbnails: bool) -> Result<PackedImage, PackError> {
+    let res_path = format!("{root}/{}", image.inner);
+    let thumbnail_path = format!("{root}/thumbnails/{}", thumbnail::file_name(&res_path));
+    let is_png = image
+        .source
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    let failed = |error: thumbnail::ThumbnailError| PackError::Scale {
+        path: image.source.clone(),
+        reason: error.to_string(),
+    };
+    let factor = match image.cells {
+        Some(cells) if is_png => {
+            let (width, height) = png_size(&image.source).map_err(failed)?;
+            (cells * 256.0 / f64::from(width.max(height).max(1))).min(1.0)
+        }
+        _ => image.scale,
+    };
+    if factor < 1.0 {
+        // Shrunk images are decoded once and give their own thumbnail.
+        if !is_png {
+            return Err(PackError::Scale {
+                path: image.source.clone(),
+                reason: "only PNG images can be scaled".to_owned(),
+            });
+        }
+        let decoded = thumbnail::decode(&image.source).map_err(failed)?;
+        let small = thumbnail::scale(&decoded, factor).map_err(failed)?;
+        let bytes = thumbnail::encode(&small).map_err(failed)?;
+        let thumbnail = if thumbnails {
+            Some(Entry {
+                path: thumbnail_path,
+                content: Content::Bytes(thumbnail::of_image(&small).map_err(failed)?),
+            })
+        } else {
+            None
+        };
+        return Ok(PackedImage {
+            bytes: bytes.len() as u64,
+            entry: Entry {
+                path: res_path,
+                content: Content::Bytes(bytes),
+            },
+            thumbnail,
+            thumbnail_failure: None,
+        });
+    }
+    let mut packed = PackedImage {
+        entry: Entry {
+            path: res_path,
+            content: Content::File {
+                path: image.source.clone(),
+                size: image.size,
+            },
+        },
+        bytes: image.size,
+        thumbnail: None,
+        thumbnail_failure: None,
+    };
+    if thumbnails {
+        if is_png {
+            match thumbnail::of_png(&image.source) {
+                Ok((png, _)) => {
+                    packed.thumbnail = Some(Entry {
+                        path: thumbnail_path,
+                        content: Content::Bytes(png),
+                    });
+                }
+                Err(error) => {
+                    packed.thumbnail_failure = Some((image.source.clone(), error.to_string()));
+                }
+            }
+        } else {
+            packed.thumbnail_failure = Some((
+                image.source.clone(),
+                "only PNG thumbnails are made".to_owned(),
+            ));
+        }
+    }
+    Ok(packed)
 }
 
 /// A file name for a pack: its name with characters Windows refuses removed.
