@@ -5,6 +5,10 @@
 
 default = 1.0
 
+# Sets whose images may draw several objects (three crates, a pile of barrels, a row of
+# bollards): sizes apply to the largest single object, and the arrangement keeps its spacing.
+pieces = ["TDV Props*"]
+
 [maps]
 "Futuristic Benches" = "Battle"
 "Modern Benches" = "Battle"
