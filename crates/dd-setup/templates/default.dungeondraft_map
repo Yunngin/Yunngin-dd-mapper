@@ -13,34 +13,7 @@
 		},
 		"uses_default_assets": false,
 		"asset_manifest": [
-			{
-				"name": "LORE Grimdorx A 3.09",
-				"id": "LOREGD01",
-				"version": "3.9",
-				"author": "LORE",
-				"keywords": "",
-				"allow_3rd_party_mapping_software_to_read": false,
-				"custom_color_overrides": {
-					"enabled": false,
-					"min_redness": 0,
-					"min_saturation": 0,
-					"red_tolerance": 0
-				}
-			},
-			{
-				"name": "LORE Natural Textures A 3.03",
-				"id": "LORENT01",
-				"version": "3.3",
-				"author": "LORE",
-				"keywords": "",
-				"allow_3rd_party_mapping_software_to_read": false,
-				"custom_color_overrides": {
-					"enabled": false,
-					"min_redness": 0,
-					"min_saturation": 0,
-					"red_tolerance": 0
-				}
-			}
+
 		],
 		"editor_state": {
 			"current_level": 0,
@@ -212,7 +185,7 @@
 					]
 				},
 				"tiles": {
-					"cells": "PoolIntArray( -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 )",
+					"cells": "PoolIntArray(-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1)",
 					"colors": [
 						"ffffffff",
 						"ffffffff",
@@ -916,63 +889,14 @@
 						"ffffffff"
 					],
 					"lookup": {
-						"0": "res://packs/LOREGD01/textures/tilesets/simple/TIleset_GlowTile_Green.webp",
-						"1": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_DeathworldUltima_Ceramite_Walkway.webp",
-						"2": "res://packs/LOREGD01/textures/tilesets/simple/TIleset_GlowTile_Blue.webp",
-						"3": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_DeathworldUltima_Ceramite_Geometric.webp",
-						"4": "res://packs/LOREGD01/textures/tilesets/simple/TIleset_GlowTile_Red.webp",
-						"5": "res://packs/LOREGD01/textures/tilesets/simple/TIleset_Floor_Marble_Gild.webp",
-						"6": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_AncientUltima_Ceramite_Geometric.webp",
-						"7": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Green_Marble_TIles.webp",
-						"8": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_AncientUltima_Ceramite_Walkway.webp",
-						"9": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Marble_Geometric.webp",
-						"10": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Metal_RT_Rectangles.webp",
-						"11": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_RT_Base.webp",
-						"12": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_RT_Punched_Floor.webp",
-						"13": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_RT_Red_Skulls.webp",
-						"14": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_RT_Skulls.webp",
-						"15": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Stamped_Quickrete_Ornate.webp",
-						"16": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_RT_Slats.webp",
-						"17": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Stone_RT_Concentric.webp",
-						"18": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Tight_Panels.webp",
-						"19": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Ultima_Ceramite_Geometric.webp",
-						"20": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Ultima_Ceramite_Stones.webp",
-						"21": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Ultima_Ceramite_Walkway.webp",
-						"22": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Ultima_Marble_Offset_Grid.webp",
-						"23": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Ultima_MediumMarble.webp",
-						"24": "res://packs/LOREGD01/textures/tilesets/simple/Tileset_Ultima_SmallMarble.webp"
+
 					}
 				},
 				"patterns": [
 
 				],
 				"walls": [
-					{
-						"points": "PoolVector2Array( 7680, 4096, 3328, 4096, 3328, 1280, 7680, 1280 )",
-						"texture": "res://packs/LOREGD01/textures/walls/Wall_Underhive_Reinforced.webp",
-						"color": "ffffffff",
-						"loop": true,
-						"type": 0,
-						"joint": 1,
-						"normalize_uv": true,
-						"shadow": true,
-						"node_id": "0",
-						"portals": [
-							{
-								"position": "Vector2( 3328, 1920 )",
-								"rotation": -1.570796,
-								"scale": "Vector2( 1, 1 )",
-								"direction": "Vector2( 0, -1 )",
-								"texture": "res://packs/LOREGD01/textures/portals/Door_Underhive_Industrial.webp",
-								"radius": 154,
-								"point_index": 1,
-								"wall_id": "0",
-								"wall_distance": 1.772727,
-								"closed": true,
-								"node_id": "3"
-							}
-						]
-					}
+
 				],
 				"portals": [
 
