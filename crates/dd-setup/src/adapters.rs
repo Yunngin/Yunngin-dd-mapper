@@ -155,4 +155,26 @@ mod tests {
                 .any(|pack| pack.id == "LORESP01" && pack.name == "LORE Starpunx A 3.16")
         );
     }
+
+    #[test]
+    fn the_blank_template_carries_no_packs_floors_or_walls() {
+        // A new map must ask Dungeondraft only for the packs it actually
+        // uses; the upstream template once shipped the author's own packs.
+        let blank = MapFile::parse(super::DEFAULT_TEMPLATE).unwrap();
+        assert!(blank.header().unwrap().asset_manifest.is_empty());
+        assert!(!super::DEFAULT_TEMPLATE.contains("res://packs/"));
+
+        let map = Map::new(GridSize::new(6, 6).unwrap());
+        let destination = std::env::temp_dir().join(format!(
+            "dd-setup-blank-{}.dungeondraft_map",
+            std::process::id()
+        ));
+        let files = DungeondraftFiles::with_default_template().unwrap();
+        files.save(&map, &SaveFacts::default(), None, &destination).unwrap();
+        let text = std::fs::read_to_string(&destination).unwrap();
+        std::fs::remove_file(&destination).unwrap();
+        assert!(!text.contains("res://packs/"));
+        let saved = MapFile::parse(&text).unwrap();
+        assert!(saved.header().unwrap().asset_manifest.is_empty());
+    }
 }
