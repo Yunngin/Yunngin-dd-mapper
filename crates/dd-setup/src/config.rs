@@ -282,15 +282,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("dd-setup-config-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("forge.toml");
-        std::fs::write(
-            &file,
-            "library = [\"assets\"]\noutput = \"maps\"\ncatalog = \"/abs/catalog.toml\"\n",
-        )
-        .unwrap();
+        // An absolute path on this system (Windows needs a drive letter, Unix a leading /).
+        let absolute = std::env::temp_dir().join("elsewhere").join("catalog.toml");
+        let text = format!(
+            "library = [\"assets\"]\noutput = \"maps\"\ncatalog = {:?}\n",
+            absolute.display().to_string()
+        );
+        std::fs::write(&file, text).unwrap();
         let config = Config::from_args(args(&format!("--config {}", file.display()))).unwrap();
         assert_eq!(config.library, [dir.join("assets")]);
         assert_eq!(config.output, Some(dir.join("maps")));
-        assert_eq!(config.catalog, Some(PathBuf::from("/abs/catalog.toml")));
+        assert_eq!(config.catalog, Some(absolute));
         std::fs::write(&file, "packz = []\n").unwrap();
         assert!(Config::from_args(args(&format!("--config {}", file.display()))).is_err());
         let _ = std::fs::remove_dir_all(&dir);
