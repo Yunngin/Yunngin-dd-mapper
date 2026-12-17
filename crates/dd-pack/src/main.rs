@@ -15,7 +15,7 @@ usage:
       one pack with every image below a folder, tagged with its sub-folder names
 
 options:
-  --author <name>       pack author (default: Library)
+  --author <name>       pack author (default: Unknown)
   --prefix <text>       text before each library pack name (default: none)
   --only <text>         library: build only packs whose name contains this (repeatable)
   --dry-run             list what would be built, write nothing
@@ -47,7 +47,7 @@ fn parse(args: &[String]) -> anyhow::Result<Options> {
         input: PathBuf::new(),
         out: PathBuf::new(),
         name: None,
-        author: "Library".to_owned(),
+        author: "Unknown".to_owned(),
         prefix: String::new(),
         only: Vec::new(),
         tags: Vec::new(),

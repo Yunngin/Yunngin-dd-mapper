@@ -22,8 +22,8 @@ Assets carry no tactical values: cover comes from how the map is laid out.
 1. Build the packs (dry run first; it prints what it would build):
 
    ```
-   dd-pack library "F:\Dungeondraft Assets" --out "F:\Dungeondraft Assets\_Built Packs" --author Unknown --dry-run
-   dd-pack library "F:\Dungeondraft Assets" --out "F:\Dungeondraft Assets\_Built Packs" --author Unknown --only "Space Colony"
+   dd-pack library "F:\Dungeondraft Assets" --out "F:\Dungeondraft Assets\_Built Packs" --dry-run
+   dd-pack library "F:\Dungeondraft Assets" --out "F:\Dungeondraft Assets\_Built Packs" --only "Space Colony"
    ```
 
    Open one built pack in Dungeondraft before building them all.
