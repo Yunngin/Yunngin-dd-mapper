@@ -18,11 +18,13 @@ png = "0.18"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 dd-catalog.workspace = true
 dd-catalog-io.workspace = true
 dd-setup.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context as _, bail};
-use dd_pack::{BuildReport, PackPlan, build, file_name, plan_folder, plan_library};
+use dd_pack::{BuildReport, PackPlan, Scales, build, file_name, plan_folder, plan_library};
 
 const USAGE: &str = "\
 usage:
@@ -18,6 +18,8 @@ options:
   --author <name>       pack author (default: Unknown)
   --prefix <text>       text before each library pack name (default: none)
   --only <text>         library: build only packs whose name contains this (repeatable)
+  --scales <file.toml>  library: shrink each set's images by its factor (see scales.example.toml)
+  --scale <factor>      folder: shrink every image by this factor (0 < factor <= 1)
   --dry-run             list what would be built, write nothing
   --no-thumbnails       skip the 64 x 64 browser thumbnails (faster; Dungeondraft shows blanks)
   --force               replace packs that already exist";
@@ -31,6 +33,8 @@ struct Options {
     prefix: String,
     only: Vec<String>,
     tags: Vec<String>,
+    scales: Option<PathBuf>,
+    scale: f64,
     dry_run: bool,
     thumbnails: bool,
     force: bool,
@@ -51,6 +55,8 @@ fn parse(args: &[String]) -> anyhow::Result<Options> {
         prefix: String::new(),
         only: Vec::new(),
         tags: Vec::new(),
+        scales: None,
+        scale: 1.0,
         dry_run: false,
         thumbnails: true,
         force: false,
@@ -70,6 +76,15 @@ fn parse(args: &[String]) -> anyhow::Result<Options> {
             "--prefix" => options.prefix = value("--prefix")?,
             "--only" => options.only.push(value("--only")?),
             "--tag" => options.tags.push(value("--tag")?),
+            "--scales" => options.scales = Some(PathBuf::from(value("--scales")?)),
+            "--scale" => {
+                options.scale = value("--scale")?
+                    .parse()
+                    .context("--scale needs a number such as 0.25")?;
+                if !(options.scale > 0.0 && options.scale <= 1.0) {
+                    bail!("--scale must be above 0 and at most 1");
+                }
+            }
             "--dry-run" => options.dry_run = true,
             "--no-thumbnails" => options.thumbnails = false,
             "--force" => options.force = true,
@@ -86,7 +101,11 @@ fn parse(args: &[String]) -> anyhow::Result<Options> {
 fn run(options: &Options) -> anyhow::Result<()> {
     let plans: Vec<(PackPlan, PathBuf)> = match options.command.as_str() {
         "library" => {
-            let plans = plan_library(&options.input, &options.author, &options.prefix)?;
+            let scales = match &options.scales {
+                Some(path) => Scales::read(path)?,
+                None => Scales::default(),
+            };
+            let plans = plan_library(&options.input, &options.author, &options.prefix, &scales)?;
             plans
                 .into_iter()
                 .filter(|plan| {
@@ -100,7 +119,13 @@ fn run(options: &Options) -> anyhow::Result<()> {
         }
         "folder" => {
             let name = options.name.clone().context("folder needs --name")?;
-            let plan = plan_folder(&options.input, &name, &options.author, &options.tags)?;
+            let plan = plan_folder(
+                &options.input,
+                &name,
+                &options.author,
+                &options.tags,
+                options.scale,
+            )?;
             vec![(plan, options.out.clone())]
         }
         other => bail!("unknown command {other}\n\n{USAGE}"),
@@ -120,8 +145,9 @@ fn run(options: &Options) -> anyhow::Result<()> {
     );
     if options.dry_run {
         for (plan, path) in &plans {
+            let scale = plan.images.first().map_or(1.0, |image| image.scale);
             println!(
-                "  {} [{}] {} images -> {}",
+                "  {} [{}] {} images, scale {scale} -> {}",
                 plan.name,
                 plan.id,
                 plan.images.len(),

@@ -24,17 +24,85 @@ const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 const VARIANT_FOLDERS: [&str; 2] = ["Shadowed", "Shadowless"];
 
 /// One image going into a pack.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PackImage {
     pub source: PathBuf,
     pub size: u64,
     /// Path inside the pack, from its root, such as `textures/objects/Furniture/Benches/a.png`.
     pub inner: String,
     pub tags: Vec<String>,
+    /// Size factor applied when packing: 0.25 makes each side a quarter as long.
+    pub scale: f64,
+}
+
+/// Size factors per set, so that every set ends up at Dungeondraft's 256 pixels per cell.
+///
+/// ```toml
+/// default = 1.0
+/// [sets]
+/// "Futuristic Benches" = 0.25          # any genre
+/// "Sci-Fi - Space Colony - Ocean" = 0.5  # one genre's set
+/// ```
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scales {
+    #[serde(default = "one")]
+    pub default: f64,
+    #[serde(default)]
+    pub sets: BTreeMap<String, f64>,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+impl Default for Scales {
+    fn default() -> Self {
+        Self {
+            default: 1.0,
+            sets: BTreeMap::new(),
+        }
+    }
+}
+
+impl Scales {
+    /// Reads a scales file.
+    ///
+    /// # Errors
+    /// Fails when the file cannot be read, is not valid TOML, or holds a factor that is not
+    /// above 0 and at most 1 (packs only ever shrink images).
+    pub fn read(path: &Path) -> Result<Self, PackError> {
+        let text = std::fs::read_to_string(path).map_err(|source| PackError::Read {
+            path: path.to_owned(),
+            source,
+        })?;
+        let scales: Self =
+            toml::from_str(&text).map_err(|error| PackError::Scales(error.to_string()))?;
+        for (name, factor) in std::iter::once(("default", &scales.default))
+            .chain(scales.sets.iter().map(|(k, v)| (k.as_str(), v)))
+        {
+            if !(*factor > 0.0 && *factor <= 1.0) {
+                return Err(PackError::Scales(format!(
+                    "{name} = {factor}: factors must be above 0 and at most 1"
+                )));
+            }
+        }
+        Ok(scales)
+    }
+
+    /// The factor of a genre's set: `"Genre - Set"`, then `"Set"`, then the default.
+    #[must_use]
+    pub fn of(&self, genre: &str, set: &str) -> f64 {
+        self.sets
+            .get(&format!("{genre} - {set}"))
+            .or_else(|| self.sets.get(set))
+            .copied()
+            .unwrap_or(self.default)
+    }
 }
 
 /// A pack to build.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PackPlan {
     pub name: String,
     pub id: String,
@@ -59,6 +127,10 @@ pub enum PackError {
     Exists(PathBuf),
     #[error("the pack {0} has no images")]
     Empty(String),
+    #[error("scales file: {0}")]
+    Scales(String),
+    #[error("cannot scale {path}: {reason}")]
+    Scale { path: PathBuf, reason: String },
 }
 
 /// What a build produced.
@@ -88,7 +160,12 @@ pub fn pack_id(name: &str) -> String {
 ///
 /// # Errors
 /// Fails when a folder cannot be listed.
-pub fn plan_library(root: &Path, author: &str, prefix: &str) -> Result<Vec<PackPlan>, PackError> {
+pub fn plan_library(
+    root: &Path,
+    author: &str,
+    prefix: &str,
+    scales: &Scales,
+) -> Result<Vec<PackPlan>, PackError> {
     let mut packs: BTreeMap<(String, String), Vec<PackImage>> = BTreeMap::new();
     for genre in folders(root)? {
         let genre_name = name_of(&genre);
@@ -127,6 +204,7 @@ pub fn plan_library(root: &Path, author: &str, prefix: &str) -> Result<Vec<PackP
                             size,
                             inner,
                             tags,
+                            scale: scales.of(&genre_name, &set_name),
                         });
                 }
             }
@@ -157,6 +235,7 @@ pub fn plan_folder(
     name: &str,
     author: &str,
     tags: &[String],
+    scale: f64,
 ) -> Result<PackPlan, PackError> {
     let images = images_below(folder)?
         .into_iter()
@@ -175,6 +254,7 @@ pub fn plan_folder(
                 size,
                 inner,
                 tags: all,
+                scale,
             }
         })
         .collect();
@@ -224,6 +304,40 @@ pub fn build(
     let mut thumbs = Vec::new();
     for image in &plan.images {
         let res_path = format!("{root}/{}", image.inner);
+        let thumbnail_path = format!("{root}/thumbnails/{}", thumbnail::file_name(&res_path));
+        let is_png = image
+            .source
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+        if image.scale < 1.0 {
+            // Shrunk images are decoded once and give their own thumbnail.
+            if !is_png {
+                return Err(PackError::Scale {
+                    path: image.source.clone(),
+                    reason: "only PNG images can be scaled".to_owned(),
+                });
+            }
+            let failed = |error: thumbnail::ThumbnailError| PackError::Scale {
+                path: image.source.clone(),
+                reason: error.to_string(),
+            };
+            let decoded = thumbnail::decode(&image.source).map_err(failed)?;
+            let small = thumbnail::scale(&decoded, image.scale).map_err(failed)?;
+            let bytes = thumbnail::encode(&small).map_err(failed)?;
+            report.images += 1;
+            report.bytes += bytes.len() as u64;
+            entries.push(Entry {
+                path: res_path,
+                content: Content::Bytes(bytes),
+            });
+            if thumbnails {
+                thumbs.push(Entry {
+                    path: thumbnail_path,
+                    content: Content::Bytes(thumbnail::of_image(&small).map_err(failed)?),
+                });
+            }
+            continue;
+        }
         entries.push(Entry {
             path: res_path.clone(),
             content: Content::File {
@@ -234,10 +348,6 @@ pub fn build(
         report.images += 1;
         report.bytes += image.size;
         if thumbnails {
-            let is_png = image
-                .source
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("png"));
             if !is_png {
                 report.thumbnail_failures.push((
                     image.source.clone(),
@@ -247,7 +357,7 @@ pub fn build(
             }
             match thumbnail::of_png(&image.source) {
                 Ok((png, _)) => thumbs.push(Entry {
-                    path: format!("{root}/thumbnails/{}", thumbnail::file_name(&res_path)),
+                    path: thumbnail_path,
                     content: Content::Bytes(png),
                 }),
                 Err(error) => report
