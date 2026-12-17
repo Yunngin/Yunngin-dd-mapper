@@ -659,13 +659,17 @@ impl TerrainPaintParams {
     }
 }
 
-/// A side of a rectangle.
+/// A side of a rectangle; `north`, `east`, `south` and `west` are accepted too.
 #[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SideParam {
+    #[serde(alias = "north")]
     Top,
+    #[serde(alias = "east")]
     Right,
+    #[serde(alias = "south")]
     Bottom,
+    #[serde(alias = "west")]
     Left,
 }
 
@@ -831,5 +835,25 @@ impl StructureAddParams {
             wall: self.wall,
         };
         (self.map_id, request)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SideParam;
+
+    #[test]
+    fn sides_accept_compass_names() {
+        for (name, expected) in [
+            ("north", "Top"),
+            ("east", "Right"),
+            ("south", "Bottom"),
+            ("west", "Left"),
+            ("top", "Top"),
+            ("left", "Left"),
+        ] {
+            let side: SideParam = serde_json::from_str(&format!("\"{name}\"")).unwrap();
+            assert_eq!(format!("{side:?}"), expected);
+        }
     }
 }

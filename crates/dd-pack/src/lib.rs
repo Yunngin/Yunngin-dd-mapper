@@ -7,6 +7,7 @@
 //! them. Every pack allows third-party mapping software (dd-mapper) to read it.
 
 pub mod pck;
+pub mod pieces;
 pub mod thumbnail;
 
 use std::collections::BTreeMap;
@@ -35,6 +36,9 @@ pub struct PackImage {
     pub scale: f64,
     /// Target length of the longest side in cells; overrides `scale` when set.
     pub cells: Option<f64>,
+    /// Measure `cells` on the largest separate piece of the image rather than the
+    /// whole image, for sets that draw several objects in one file.
+    pub by_piece: bool,
 }
 
 /// How large each set's images end up in the pack, and which map scale they are for.
@@ -54,6 +58,10 @@ pub struct PackImage {
 /// "Tall Modern Buildings" = "City"
 /// ```
 ///
+/// `pieces = ["TDV Props*"]` lists sets whose images may hold several separate objects
+/// (a pile of barrels, three crates): their size applies to the largest piece, so each
+/// crate is a crate's size and the arrangement keeps its spacing.
+///
 /// A set is named `"Set"`, `"Genre - Set"`, or by a prefix ending in `*`. For a size, a
 /// matching file-name keyword wins over the set alone, and the longest keyword wins.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
@@ -67,6 +75,8 @@ pub struct Scales {
     pub sizes: BTreeMap<String, f64>,
     #[serde(default)]
     pub maps: BTreeMap<String, String>,
+    #[serde(default)]
+    pub pieces: Vec<String>,
 }
 
 fn one() -> f64 {
@@ -80,6 +90,7 @@ impl Default for Scales {
             sets: BTreeMap::new(),
             sizes: BTreeMap::new(),
             maps: BTreeMap::new(),
+            pieces: Vec::new(),
         }
     }
 }
@@ -158,6 +169,14 @@ impl Scales {
             }
         }
         best.map(|(_, cells)| cells).or(whole_set)
+    }
+
+    /// Whether a set's sizes are measured on the largest piece of each image.
+    #[must_use]
+    pub fn by_piece(&self, genre: &str, set: &str) -> bool {
+        self.pieces
+            .iter()
+            .any(|pattern| names_set(pattern, genre, set))
     }
 
     /// The map scale of a genre's set, such as `City`.
@@ -278,6 +297,7 @@ pub fn plan_library(
                             tags,
                             scale: scales.of(&genre_name, &set_name),
                             cells: scales.cells(&genre_name, &set_name, &file),
+                            by_piece: scales.by_piece(&genre_name, &set_name),
                         });
                 }
             }
@@ -329,6 +349,7 @@ pub fn plan_folder(
                 tags: all,
                 scale,
                 cells: None,
+                by_piece: false,
             }
         })
         .collect();
@@ -462,10 +483,20 @@ fn pack_image(image: &PackImage, root: &str, thumbnails: bool) -> Result<PackedI
         path: image.source.clone(),
         reason: error.to_string(),
     };
+    // Images sized by piece are decoded up front; the decoded image is reused below.
+    let mut decoded = None;
     let factor = match image.cells {
         Some(cells) if is_png => {
-            let (width, height) = png_size(&image.source).map_err(failed)?;
-            (cells * 256.0 / f64::from(width.max(height).max(1))).min(1.0)
+            let measured = if image.by_piece {
+                let full = thumbnail::decode(&image.source).map_err(failed)?;
+                let piece = pieces::largest_piece(&full);
+                decoded = Some(full);
+                piece
+            } else {
+                let (width, height) = png_size(&image.source).map_err(failed)?;
+                width.max(height)
+            };
+            (cells * 256.0 / f64::from(measured.max(1))).min(1.0)
         }
         _ => image.scale,
     };
@@ -477,7 +508,10 @@ fn pack_image(image: &PackImage, root: &str, thumbnails: bool) -> Result<PackedI
                 reason: "only PNG images can be scaled".to_owned(),
             });
         }
-        let decoded = thumbnail::decode(&image.source).map_err(failed)?;
+        let decoded = match decoded {
+            Some(decoded) => decoded,
+            None => thumbnail::decode(&image.source).map_err(failed)?,
+        };
         let small = thumbnail::scale(&decoded, factor).map_err(failed)?;
         let bytes = thumbnail::encode(&small).map_err(failed)?;
         let thumbnail = if thumbnails {

@@ -170,7 +170,9 @@ mod tests {
             std::process::id()
         ));
         let files = DungeondraftFiles::with_default_template().unwrap();
-        files.save(&map, &SaveFacts::default(), None, &destination).unwrap();
+        files
+            .save(&map, &SaveFacts::default(), None, &destination)
+            .unwrap();
         let text = std::fs::read_to_string(&destination).unwrap();
         std::fs::remove_file(&destination).unwrap();
         assert!(!text.contains("res://packs/"));

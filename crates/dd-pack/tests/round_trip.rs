@@ -261,3 +261,67 @@ fn sizes_set_the_longest_side_in_cells_and_maps_add_a_scale_tag() {
     assert_eq!(size_of("tankcontainer"), (4.0, 1.0));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Writes a transparent PNG with opaque rectangles `(x, y, width, height)`.
+fn write_png_with(path: &Path, width: u32, height: u32, boxes: &[(u32, u32, u32, u32)]) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut pixels = vec![0_u8; (width * height * 4) as usize];
+    for &(x0, y0, w, h) in boxes {
+        for y in y0..y0 + h {
+            for x in x0..x0 + w {
+                let at = ((y * width + x) * 4) as usize;
+                pixels[at..at + 4].copy_from_slice(&[120, 90, 60, 255]);
+            }
+        }
+    }
+    let mut encoder = png::Encoder::new(File::create(path).unwrap(), width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder
+        .write_header()
+        .unwrap()
+        .write_image_data(&pixels)
+        .unwrap();
+}
+
+#[test]
+fn sets_sized_by_piece_size_each_object_in_an_arrangement() {
+    let root = scratch("pieces");
+    let library = root.join("library");
+    // Three 512-pixel crates stacked in one 1536-pixel-tall image.
+    let crates = [(0, 0, 512, 480), (0, 528, 512, 480), (0, 1056, 512, 480)];
+    write_png_with(
+        &library.join("Modern/Containers/TDV Props - Realistic/TDV64_1_crate_1.png"),
+        512,
+        1536,
+        &crates,
+    );
+    write_png_with(
+        &library.join("Modern/Containers/Other Crates/crate_pile.png"),
+        512,
+        1536,
+        &crates,
+    );
+    let scales: Scales = toml::from_str(
+        "pieces = [\"TDV Props*\"]\n[sizes]\n\"TDV Props*/crate\" = 1.0\n\"Other Crates\" = 1.0\n",
+    )
+    .unwrap();
+    let mut sizes = Vec::new();
+    for plan in plan_library(&library, "Unknown", "", &scales).unwrap() {
+        let out = root.join(file_name(&plan));
+        build(&plan, &out, true, false).unwrap();
+        let assets = assets_from_archive(&mut File::open(&out).unwrap()).unwrap();
+        let size = assets[0].metrics.size.unwrap();
+        sizes.push((plan.name.clone(), size.width, size.height));
+    }
+    sizes.sort_by(|a, b| a.0.cmp(&b.0));
+    // By piece: each crate is one cell, so the stack of three is three cells tall.
+    // Without it, the whole image is one cell and each crate a third of one.
+    assert_eq!(sizes[0].0, "Modern - Other Crates");
+    assert!((sizes[0].2 - 1.0).abs() < 0.01, "{sizes:?}");
+    assert!(
+        (sizes[1].1 - 1.0).abs() < 0.01 && (sizes[1].2 - 3.0).abs() < 0.01,
+        "{sizes:?}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
