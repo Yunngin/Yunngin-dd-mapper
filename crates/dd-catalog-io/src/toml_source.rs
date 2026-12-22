@@ -106,6 +106,7 @@ impl Entry {
             size: self.size.map(|[width, height]| CellSize { width, height }),
             anchor: self.anchor.map(Anchor::from),
             portal_radius: self.portal_radius,
+            color: None,
         };
         Ok(asset)
     }

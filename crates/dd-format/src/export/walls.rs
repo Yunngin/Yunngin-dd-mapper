@@ -11,11 +11,11 @@ const FREE_WALL_TYPE: i32 = 1;
 const DEFAULT_JOINT: i32 = 1;
 
 /// A closed room wall following `ring`, without portals yet.
-pub fn build_wall(ring: &Polygon, texture: &str, node_id: NodeId) -> Wall {
+pub fn build_wall(ring: &Polygon, texture: &str, tint: Option<u32>, node_id: NodeId) -> Wall {
     Wall {
         points: ring_to_pixels(ring.vertices().iter()),
         texture: texture.to_owned(),
-        color: Color::WHITE,
+        color: tint.map_or(Color::WHITE, Color),
         closed_loop: true,
         wall_type: ROOM_WALL_TYPE,
         joint: DEFAULT_JOINT,
@@ -31,7 +31,7 @@ pub fn build_free_wall(partition: &Partition, node_id: NodeId) -> Wall {
     Wall {
         points: ring_to_pixels(partition.points().iter()),
         texture: partition.wall().as_str().to_owned(),
-        color: Color::WHITE,
+        color: partition.tint().map_or(Color::WHITE, Color),
         closed_loop: false,
         wall_type: FREE_WALL_TYPE,
         joint: DEFAULT_JOINT,
@@ -53,7 +53,7 @@ mod tests {
     #[test]
     fn builds_a_closed_room_wall_in_pixels() {
         let ring = Polygon::rectangle(CellPoint::new(13, 5), 17, 11).unwrap();
-        let wall = build_wall(&ring, "wall.webp", NodeId(7));
+        let wall = build_wall(&ring, "wall.webp", None, NodeId(7));
         let expected_points = "PoolVector2Array( 7680, 4096, 3328, 4096, 3328, 1280, 7680, 1280 )";
         assert_eq!(
             wall.points,

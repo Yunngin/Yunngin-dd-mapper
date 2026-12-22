@@ -16,6 +16,12 @@ library sorted on `F:\Dungeondraft Assets` (`Genre\Category\Set\[Shadowed|Shadow
 | Safe saving | `dd-mcp` `map_save` | Only `.dungeondraft_map` files, never through `..`, only inside `output` when set, never over an existing file unless `overwrite=true`. |
 | Structures | `crates/dd-app/src/structures.rs`, tool `structure_add`, plan `[[structure]]` | Cover by design: `l_wall`, `u_wall`, `wall` with gaps, `inner_room` with openings (a room inside a room), `broken_line` barricades. Each becomes free-standing walls that take doors. |
 | Design guidance | `crates/dd-mcp/src/guidance.rs` step 5b | Tells the model to build cover into the layout: break long sightlines, cover within 2-3 cells of every fighting position, several routes, heights as an exposed reward. The server instructions tell the model to pick the map scale first and search with that tag, and no longer send it to upstream's LORE packs. |
+| Editing keeps what was there | `crates/dd-format/src/export/keep.rs` | A map opened, changed and saved keeps every record still standing exactly as Dungeondraft wrote it: layers, mirroring, scale, shadows, door settings, off-grid walls, node ids. Opened and saved untouched, a map comes back identical. |
+| No lost edits | `crates/dd-setup/src/adapters.rs` | A file changed in Dungeondraft since it was last opened or saved here is not written over; the tool asks to open it again first. |
+| Colors | `floor_color`, `wall_color`, `color` | Built-in floors, walls and Colorable props are line art that Dungeondraft tints. They take Dungeondraft's own default color unless given another. |
+| Prop scale | `prop_place` `scale` | Draws one prop larger or smaller than its asset, without rebuilding packs. |
+| Square corners | `crates/dd-format/src/export/tracks.rs` | Straight-edged paths write every corner twice: Dungeondraft cuts them otherwise. |
+| Opening view | `frame_whole_map` | New maps open centered and wholly in view. |
 | Windows build | `.github/workflows/windows-build.yml` | Builds the three `.exe` files on GitHub and offers them as a download. |
 
 Assets carry no tactical values: cover comes from how the map is laid out.
@@ -50,9 +56,13 @@ Assets carry no tactical values: cover comes from how the map is laid out.
 
 4. Without Claude: `dd-mapper generate plan.toml --out map.dungeondraft_map --config forge.toml`.
 
-## Still to verify on the real library
+## Checked in Dungeondraft 1.1.0.6
 
-- Dungeondraft loads the packs `dd-pack` builds: confirmed with Futuristic Benches
-  (tags and size correct).
-- How Dungeondraft finds packs spread over several folders (it may want them in one).
-- Load time and memory with very large packs (some building sets are several GB).
+- All 79 built packs and the ADA pack load, even all 80 in one map (under 40 seconds).
+- Every built-in wall, door, floor, pattern, terrain, path and light; caves; rooms with
+  pillars; maps from 1 x 1 to 200 x 150 cells; 1500 props in one map.
+- A map edited and saved in Dungeondraft, then changed here, then opened there again.
+
+Known limits: no water tool yet; only the ground level is edited (others are kept).
+Dungeondraft itself closed once after some 35 maps opened in a row; the same map opened
+fine after a restart.

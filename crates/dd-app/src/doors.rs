@@ -12,6 +12,8 @@ pub const MAX_SNAP_DISTANCE: f64 = 1.5;
 pub struct Snapped {
     pub position: WallPosition,
     pub distance: f64,
+    /// Length of the wall segment, in cells.
+    pub length: f64,
 }
 
 /// A wall that can hold doors, with its segments.
@@ -46,10 +48,16 @@ pub fn nearest_wall_position(
                 Snapped {
                     position: WallPosition { wall, segment, t },
                     distance,
+                    length: segment_length(line),
                 }
             })
         })
         .min_by(|first, second| first.distance.total_cmp(&second.distance))
+}
+
+fn segment_length(line: Segment) -> f64 {
+    let (start, end) = (line.point_at(0.0), line.point_at(1.0));
+    (end.x - start.x).hypot(end.y - start.y)
 }
 
 /// Smallest share of a segment kept clear at each end.

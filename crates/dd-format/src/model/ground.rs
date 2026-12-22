@@ -6,7 +6,7 @@ use super::{Color, NodeId, decimal_node_ids};
 use crate::godot::{PoolByteArray, PoolIntArray, PoolVector2Array};
 
 /// Floor outlines of the rooms drawn with the room tool.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shapes {
     pub polygons: Vec<PoolVector2Array>,
     #[serde(with = "decimal_node_ids")]

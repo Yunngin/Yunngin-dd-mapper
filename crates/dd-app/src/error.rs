@@ -25,7 +25,7 @@ pub enum AppError {
         kind: AssetKind,
         suggestions: Vec<String>,
     },
-    #[error("`{path}` is a {actual} asset, but a {expected} asset is needed here")]
+    #[error("`{path}` is of kind {actual}, but this needs an asset of kind {expected}")]
     WrongAssetKind {
         path: String,
         expected: AssetKind,
@@ -43,6 +43,10 @@ pub enum AppError {
     },
     #[error("`{0}` is not a color; write RRGGBB or AARRGGBB in hexadecimal, such as ffeccd8b")]
     InvalidColor(String),
+    #[error(
+        "a door {door:.1} cells wide does not fit in a wall {wall:.1} cells long; use a narrower door or a longer wall"
+    )]
+    DoorTooWide { door: f64, wall: f64 },
     #[error("this generator needs a map of at least {width} x {height} cells")]
     MapTooSmall { width: u32, height: u32 },
     #[error("{0}")]

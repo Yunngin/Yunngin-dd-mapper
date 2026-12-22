@@ -182,7 +182,7 @@ Then restart Claude Desktop.
 | `room_add` | adds a walled room (rectangle or polygon, with pillars); rooms merge like in Dungeondraft |
 | `wall_add` | adds a free-standing wall, such as a partition |
 | `door_add` | puts a door on a room (`R0`) or a wall (`W0`), at the wall point nearest to a position |
-| `prop_place` | places an object, turned by any angle |
+| `prop_place` | places an object, turned by any angle and at any scale |
 | `prop_remove` | removes a prop, for instance to place it again turned another way |
 | `prop_scatter` | strews small props at random over an area, inside rooms, clear of walls, doorways and other props |
 | `light_add` | adds a light, with range, intensity and color |

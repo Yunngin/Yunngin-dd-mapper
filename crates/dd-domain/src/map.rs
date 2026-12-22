@@ -101,6 +101,8 @@ pub struct Map {
     rooms: Vec<(RoomId, Room)>,
     doors: Vec<(DoorId, Door)>,
     floor: BTreeMap<Cell, AssetPath>,
+    /// ARGB color of the floor cells that have one.
+    floor_tints: BTreeMap<Cell, u32>,
     props: Vec<(PropId, Prop)>,
     partitions: Vec<(PartitionId, Partition)>,
     lights: Vec<(LightId, Light)>,
@@ -128,6 +130,7 @@ impl Map {
             rooms: Vec::new(),
             doors: Vec::new(),
             floor: BTreeMap::new(),
+            floor_tints: BTreeMap::new(),
             props: Vec::new(),
             partitions: Vec::new(),
             lights: Vec::new(),
@@ -191,6 +194,20 @@ impl Map {
     /// Paints one cell with a floor tileset.
     pub fn paint_floor(&mut self, cell: Cell, tileset: &AssetPath) {
         self.floor.insert(cell, tileset.clone());
+        self.floor_tints.remove(&cell);
+    }
+
+    /// Colors the floor of a cell, as ARGB; painting it again takes the color away.
+    pub fn tint_floor(&mut self, cell: Cell, argb: u32) {
+        if self.floor.contains_key(&cell) {
+            self.floor_tints.insert(cell, argb);
+        }
+    }
+
+    /// ARGB color of the floor of a cell, if any.
+    #[must_use]
+    pub fn floor_tint(&self, cell: Cell) -> Option<u32> {
+        self.floor_tints.get(&cell).copied()
     }
 
     /// Paints every cell the area overlaps with a floor tileset, walls or not;
@@ -305,7 +322,7 @@ impl Map {
             .filter_map(|id| self.room(*id))
             .chain(std::iter::once(added))
             .collect();
-        let merged = merge(&parts)?;
+        let merged = merge(&parts)?.with_wall_tint(parts[0].wall_tint());
         let relocations = self.relocate_doors(&merged_ids, &merged);
 
         self.rooms.retain(|(id, _)| !absorbed.contains(id));

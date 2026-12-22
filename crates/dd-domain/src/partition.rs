@@ -8,6 +8,7 @@ use crate::{AssetPath, CellPoint, Segment};
 pub struct Partition {
     points: Vec<CellPoint>,
     wall: AssetPath,
+    tint: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -32,7 +33,21 @@ impl Partition {
         Ok(Self {
             points: distinct,
             wall,
+            tint: None,
         })
+    }
+
+    /// Colors the wall, as ARGB; `None` keeps the texture as is.
+    #[must_use]
+    pub fn with_tint(mut self, argb: Option<u32>) -> Self {
+        self.tint = argb;
+        self
+    }
+
+    /// ARGB color of the wall, if any.
+    #[must_use]
+    pub const fn tint(&self) -> Option<u32> {
+        self.tint
     }
 
     #[must_use]

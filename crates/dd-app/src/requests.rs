@@ -42,6 +42,10 @@ pub struct RoomRequest {
     pub floor: String,
     /// Asset path of the wall texture.
     pub wall: String,
+    /// `RRGGBB` or `AARRGGBB`; the tileset's own default color when unset.
+    pub floor_color: Option<String>,
+    /// `RRGGBB` or `AARRGGBB`; the wall's own default color when unset.
+    pub wall_color: Option<String>,
 }
 
 /// A texture drawn along a line through `points`: conveyor belts, cables,
@@ -65,6 +69,8 @@ pub struct FloorRequest {
     pub shape: Shape,
     /// Asset path of the floor tileset.
     pub tileset: String,
+    /// `RRGGBB` or `AARRGGBB`; the tileset's own default color when unset.
+    pub color: Option<String>,
 }
 
 /// A free-standing wall through `points`, such as a partition.
@@ -73,6 +79,8 @@ pub struct WallRequest {
     pub points: Vec<(i32, i32)>,
     /// Asset path of the wall texture.
     pub wall: String,
+    /// `RRGGBB` or `AARRGGBB`; the wall's own default color when unset.
+    pub color: Option<String>,
 }
 
 /// A door in the walls of `on` (a room `R0` or a wall `W0`),
@@ -136,6 +144,8 @@ pub struct PropRequest {
     pub x: f64,
     pub y: f64,
     pub rotation_degrees: f64,
+    /// Drawn this many times its size; 1 when not given.
+    pub scale: Option<f64>,
     /// `RRGGBB` or `AARRGGBB` custom color, for assets Dungeondraft lets color.
     pub color: Option<String>,
 }

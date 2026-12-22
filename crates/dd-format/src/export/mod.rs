@@ -5,6 +5,7 @@
 
 mod cave;
 mod ground;
+mod keep;
 mod lights;
 mod node_ids;
 mod objects;
@@ -28,6 +29,7 @@ use thiserror::Error;
 pub use self::cave::unpack as unpack_cave;
 use self::cave::write_cave;
 use self::ground::{blank_cave, blank_terrain};
+use self::keep::{Unmatched, keep, keep_walls, renumber};
 use self::lights::build_light;
 use self::node_ids::NodeIdAllocator;
 use self::objects::build_object;
@@ -42,7 +44,7 @@ use self::tracks::build_path;
 use self::walls::{build_free_wall, build_wall};
 use crate::Preserved;
 use crate::model::{
-    Color, Environment, Level, Light, MapFile, NodeId, Object, Path, Pattern, Wall,
+    Color, Environment, Level, Light, MapFile, NodeId, Object, Path, Pattern, Shapes, Wall,
 };
 
 const GROUND_LEVEL: &str = "0";
@@ -58,6 +60,9 @@ pub struct ExportSettings {
     pub default_portal_radius: f64,
     /// What `pack.json` says of each known pack, by pack id.
     pub packs: HashMap<String, PackManifest>,
+    /// The template is the map being edited: what it holds is kept as it was
+    /// written, wherever the map still has it. Otherwise it is a mere skeleton.
+    pub keep_originals: bool,
 }
 
 /// A pack as its `pack.json` describes it, to declare it in the map header.
@@ -75,6 +80,7 @@ impl Default for ExportSettings {
             portal_radii: HashMap::new(),
             default_portal_radius: DEFAULT_PORTAL_RADIUS,
             packs: HashMap::new(),
+            keep_originals: false,
         }
     }
 }
@@ -103,7 +109,11 @@ pub fn export_map(
     template: &MapFile,
     settings: &ExportSettings,
 ) -> Result<MapFile, ExportError> {
-    let mut ids = NodeIdAllocator::default();
+    let mut ids = if settings.keep_originals {
+        NodeIdAllocator::starting_at(template.world().next_node_id)
+    } else {
+        NodeIdAllocator::default()
+    };
     let walls = WallBuilder::new(map, settings, &mut ids).build();
     let objects: Vec<Object> = map
         .props()
@@ -141,7 +151,11 @@ pub fn export_map(
             patterns,
             paths,
         },
+        settings.keep_originals,
     );
+    let next_free = settings
+        .keep_originals
+        .then(|| renumber(level, template.world().next_node_id));
     if resized {
         reset_ground(level, map.grid());
     }
@@ -166,6 +180,9 @@ pub fn export_map(
         flagging: &flagging,
         terrain: &terrain,
     };
+    if let Some(next_free) = next_free {
+        file.world_mut().next_node_id = next_free;
+    }
     if let Some(header) = file.header_mut() {
         declare_packs(header, &used, settings);
     }
@@ -208,7 +225,7 @@ fn set_ambient_light(level: &mut Level, ambient_light: Color) {
     }
 }
 
-fn write_level(level: &mut Level, map: &Map, nodes: Nodes) {
+fn write_level(level: &mut Level, map: &Map, nodes: Nodes, keep_originals: bool) {
     let Nodes {
         walls,
         objects,
@@ -220,14 +237,33 @@ fn write_level(level: &mut Level, map: &Map, nodes: Nodes) {
         walls,
         room_wall_ids,
     } = walls;
-    *level.shapes = build_shapes(map.rooms().map(|(_, room)| room), room_wall_ids);
-    level.walls = walls.into_iter().map(Preserved::new).collect();
+    let shapes = build_shapes(map.rooms().map(|(_, room)| room), room_wall_ids);
     let lookup = std::mem::take(&mut level.tiles.lookup);
-    *level.tiles = build_tiles(map, lookup);
-    level.objects = objects.into_iter().map(Preserved::new).collect();
-    level.lights = lights.into_iter().map(Preserved::new).collect();
-    level.patterns = patterns.into_iter().map(Preserved::new).collect();
-    level.paths = paths.into_iter().map(Preserved::new).collect();
+    let mut tiles = build_tiles(map, lookup);
+    if keep_originals {
+        keep::keep_bare_colors(&mut tiles, &level.tiles);
+    }
+    *level.tiles = tiles;
+    if !keep_originals {
+        level.walls.clear();
+        level.objects.clear();
+        level.lights.clear();
+        level.patterns.clear();
+        level.paths.clear();
+        *level.shapes = Shapes::default();
+    }
+    let kept = keep_walls(walls, &shapes, &level.walls, &level.shapes, map.grid());
+    level.walls = kept.walls;
+    *level.shapes = kept.shapes;
+    level.objects = keep(objects, &level.objects, keep::same_object, Unmatched::Drop);
+    level.lights = keep(lights, &level.lights, keep::same_light, Unmatched::Keep);
+    level.patterns = keep(
+        patterns,
+        &level.patterns,
+        keep::same_pattern,
+        Unmatched::Keep,
+    );
+    level.paths = keep(paths, &level.paths, keep::same_path, Unmatched::Keep);
 }
 
 /// Builds one wall per room wall loop, then one per partition,
@@ -260,8 +296,12 @@ impl<'a> WallBuilder<'a> {
                 };
                 self.wall_index.insert(wall, self.walls.len());
                 let node_id = self.ids.allocate();
-                self.walls
-                    .push(build_wall(ring, room.wall().as_str(), node_id));
+                self.walls.push(build_wall(
+                    ring,
+                    room.wall().as_str(),
+                    room.wall_tint(),
+                    node_id,
+                ));
             }
         }
         let room_wall_ids = self.walls.iter().map(|wall| wall.node_id).collect();

@@ -18,6 +18,7 @@ pub struct Room {
     outline: Polygon,
     pillars: Vec<Polygon>,
     wall: AssetPath,
+    wall_tint: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -35,7 +36,21 @@ impl Room {
             outline,
             pillars: Vec::new(),
             wall,
+            wall_tint: None,
         }
+    }
+
+    /// Colors every wall of the room, as ARGB; `None` keeps the texture as is.
+    #[must_use]
+    pub fn with_wall_tint(mut self, argb: Option<u32>) -> Self {
+        self.wall_tint = argb;
+        self
+    }
+
+    /// ARGB color of the walls, if any.
+    #[must_use]
+    pub const fn wall_tint(&self) -> Option<u32> {
+        self.wall_tint
     }
 
     /// Adds a pillar and returns its index.

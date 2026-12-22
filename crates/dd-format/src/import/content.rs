@@ -34,6 +34,10 @@ pub fn import_floor(importer: &mut Importer, level: &Level) {
             Some(tileset) => {
                 let cell = Cell::new(index % width, index / width);
                 importer.map.paint_floor(cell, &tileset);
+                let slot = usize::try_from(index).unwrap_or(usize::MAX);
+                if let Some(color) = level.tiles.colors.get(slot) {
+                    importer.map.tint_floor(cell, color.0);
+                }
             }
             None => {
                 missing.insert(key);
@@ -60,15 +64,15 @@ fn import_prop(
 ) -> Result<(), String> {
     let rotation =
         Rotation::from_degrees(object.rotation.to_degrees()).map_err(|error| error.to_string())?;
-    if object.mirror {
-        importer.warn(format!(
-            "prop {} is mirrored; mirroring is not kept",
-            object.node_id.0
-        ));
-    }
     let (width, height) = footprint_of(&object.texture).unwrap_or((UNKNOWN_SIDE, UNKNOWN_SIDE));
-    let footprint = Footprint::new(width * object.scale.x.abs(), height * object.scale.y.abs())
-        .map_err(|error| error.to_string())?;
+    let (across, down) = (object.scale.x.abs(), object.scale.y.abs());
+    // Drawn evenly larger, or stretched: only the size of a stretched prop is kept.
+    let footprint = if (across - down).abs() < f64::EPSILON {
+        Footprint::new(width, height).and_then(|footprint| footprint.scaled(across))
+    } else {
+        Footprint::new(width * across, height * down)
+    }
+    .map_err(|error| error.to_string())?;
     let prop = Prop {
         asset: AssetPath::new(object.texture.clone()).map_err(|error| error.to_string())?,
         center: position(object.position),

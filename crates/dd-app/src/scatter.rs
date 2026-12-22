@@ -6,10 +6,9 @@ use dd_domain::{AssetPath, CellPosition, Footprint, Map, Polygon, Prop, Rotation
 use dd_gen::Random;
 
 use crate::assets::resolve;
-use crate::color::parse_color;
 use crate::ids::prop_label;
 use crate::validate::{boxes_overlap, crosses_box, crosses_walls};
-use crate::workspace::footprint;
+use crate::workspace::{footprint, prop_color};
 use crate::{AppError, Shape, Workspace};
 
 /// Random spots tried for each prop before giving up.
@@ -57,6 +56,7 @@ struct Piece {
     asset: AssetPath,
     name: String,
     footprint: Footprint,
+    tint: Option<u32>,
 }
 
 impl Workspace {
@@ -68,8 +68,7 @@ impl Workspace {
         map: &str,
         request: &ScatterRequest,
     ) -> Result<ScatterReport, AppError> {
-        let palette = self.palette(&request.assets)?;
-        let tint = request.color.as_deref().map(parse_color).transpose()?;
+        let palette = self.palette(&request.assets, request.color.as_deref())?;
         let area = request.area.to_polygon()?;
         let target = self.map_mut(map)?;
         let walls = if request.along_walls {
@@ -91,7 +90,7 @@ impl Workspace {
                 })
                 .find(|prop| fits(target, &area, prop, request.outdoors));
             if let Some(prop) = spot {
-                props.push(prop_label(target.add_prop(Prop { tint, ..prop })?));
+                props.push(prop_label(target.add_prop(prop)?));
             }
         }
         let placed = u32::try_from(props.len()).unwrap_or(request.count);
@@ -103,7 +102,7 @@ impl Workspace {
     }
 
     /// The objects to pick from, with their footprints.
-    fn palette(&self, assets: &[String]) -> Result<Vec<Piece>, AppError> {
+    fn palette(&self, assets: &[String], color: Option<&str>) -> Result<Vec<Piece>, AppError> {
         if assets.is_empty() {
             return Err(AppError::NothingToScatter);
         }
@@ -115,6 +114,7 @@ impl Workspace {
                     asset: asset.path.clone(),
                     name: asset.name.clone(),
                     footprint: footprint(asset)?,
+                    tint: prop_color(asset, color)?,
                 })
             })
             .collect()
@@ -146,7 +146,7 @@ fn anywhere(piece: &Piece, area: &Polygon, random: &mut Random) -> Prop {
         ),
         rotation: Rotation::from_degrees(f64::from(turns * 90)).unwrap_or(Rotation::NONE),
         footprint: piece.footprint,
-        tint: None,
+        tint: piece.tint,
     }
 }
 
@@ -177,7 +177,7 @@ fn against_wall(piece: &Piece, walls: &[Segment], random: &mut Random) -> Option
         ),
         rotation,
         footprint: piece.footprint,
-        tint: None,
+        tint: piece.tint,
     })
 }
 
@@ -301,11 +301,14 @@ mod tests {
             pillars: vec![rectangle(3, 3, 1, 1)],
             floor: FLOOR.to_owned(),
             wall: WALL.to_owned(),
+            floor_color: None,
+            wall_color: None,
         };
         workspace.add_room(&map, &room).unwrap();
         let split = WallRequest {
             points: vec![(7, 1), (7, 9)],
             wall: WALL.to_owned(),
+            color: None,
         };
         workspace.add_wall(&map, &split).unwrap();
         for (on, x, y) in [("W0", 7.0, 5.0), ("R0", 4.0, 9.0)] {
@@ -430,6 +433,8 @@ mod tests {
             pillars: vec![],
             floor: FLOOR.to_owned(),
             wall: WALL.to_owned(),
+            floor_color: None,
+            wall_color: None,
         };
         workspace.add_room(&map, &outpost).unwrap();
         workspace.scatter(&map, &strew(60, 4)).unwrap();

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use dd_catalog::{Asset, AssetKind, AssetQuery, Catalog};
 use dd_domain::{
-    CellPoint, CellPosition, Door, Footprint, Glow, GridSize, Light, Map, MapError, Partition,
-    Pattern, Prop, Room, Rotation, Track, WallPosition,
+    Cell, CellPoint, CellPosition, Door, Footprint, Glow, GridSize, Light, Map, MapError,
+    Partition, Pattern, Prop, Room, Rotation, Track, WallPosition,
 };
 
 use crate::assets::resolve;
@@ -22,6 +22,8 @@ use crate::ids::{
 use crate::structures::StructureRequest;
 use crate::validate::{uncolored_props, validate};
 
+/// How much of a door may stick out of its wall, in cells: half a cell across a diagonal.
+const DOOR_FIT_TOLERANCE: f64 = 0.1;
 /// The tag Dungeondraft gives the assets it lets color.
 const COLORABLE_TAG: &str = "Colorable";
 use crate::{
@@ -148,17 +150,20 @@ impl Workspace {
     /// # Errors
     /// Fails on an unknown map, invalid shapes or assets, or an impossible merge.
     pub fn add_room(&mut self, map: &str, request: &RoomRequest) -> Result<RoomReport, AppError> {
-        let floor = resolve(&self.catalog, &request.floor, AssetKind::Tileset)?
-            .path
-            .clone();
-        let wall = resolve(&self.catalog, &request.wall, AssetKind::Wall)?
-            .path
-            .clone();
-        let mut room = Room::new(request.shape.to_polygon()?, wall);
+        let floor = resolve(&self.catalog, &request.floor, AssetKind::Tileset)?;
+        let floor_tint = color_of(floor, request.floor_color.as_deref())?;
+        let floor = floor.path.clone();
+        let wall = resolve(&self.catalog, &request.wall, AssetKind::Wall)?;
+        let wall_tint = color_of(wall, request.wall_color.as_deref())?;
+        let mut room =
+            Room::new(request.shape.to_polygon()?, wall.path.clone()).with_wall_tint(wall_tint);
         for pillar in &request.pillars {
             room.add_pillar(pillar.to_polygon()?)?;
         }
-        let added = self.map_mut(map)?.add_room(room, &floor)?;
+        let cells: Vec<Cell> = room.floor_cells().collect();
+        let map = self.map_mut(map)?;
+        let added = map.add_room(room, &floor)?;
+        tint_cells(map, cells, floor_tint);
         Ok(RoomReport {
             id: room_label(added.id),
             absorbed: added.absorbed.into_iter().map(room_label).collect(),
@@ -197,11 +202,17 @@ impl Workspace {
     /// Fails on an unknown map, an asset that is not a tileset, or an invalid
     /// shape or one leaving the map.
     pub fn paint_floor(&mut self, map: &str, request: &FloorRequest) -> Result<usize, AppError> {
-        let tileset = resolve(&self.catalog, &request.tileset, AssetKind::Tileset)?
-            .path
-            .clone();
+        let tileset = resolve(&self.catalog, &request.tileset, AssetKind::Tileset)?;
+        let tint = color_of(tileset, request.color.as_deref())?;
+        let tileset = tileset.path.clone();
         let area = request.shape.to_polygon()?;
-        Ok(self.map_mut(map)?.paint_area(&area, &tileset)?)
+        let map = self.map_mut(map)?;
+        let painted = map.paint_area(&area, &tileset)?;
+        let cells = area
+            .bounding_cells()
+            .filter(|cell| area.overlaps_cell(*cell));
+        tint_cells(map, cells.collect(), tint);
+        Ok(painted)
     }
 
     /// Adds a free-standing wall, such as a partition, and returns its id.
@@ -209,15 +220,15 @@ impl Workspace {
     /// # Errors
     /// Fails on an unknown map or wall asset, or invalid or outside points.
     pub fn add_wall(&mut self, map: &str, request: &WallRequest) -> Result<String, AppError> {
-        let wall = resolve(&self.catalog, &request.wall, AssetKind::Wall)?
-            .path
-            .clone();
+        let wall = resolve(&self.catalog, &request.wall, AssetKind::Wall)?;
+        let tint = color_of(wall, request.color.as_deref())?;
+        let wall = wall.path.clone();
         let points = request
             .points
             .iter()
             .map(|&(x, y)| CellPoint::new(x, y))
             .collect();
-        let partition = Partition::new(points, wall)?;
+        let partition = Partition::new(points, wall)?.with_tint(tint);
         let id = self.map_mut(map)?.add_partition(partition)?;
         Ok(partition_label(id))
     }
@@ -244,6 +255,7 @@ impl Workspace {
                     &WallRequest {
                         points,
                         wall: request.wall.clone(),
+                        color: request.color.clone(),
                     },
                 )
             })
@@ -320,8 +332,8 @@ impl Workspace {
             asset: asset.path.clone(),
             center: CellPosition::new(request.x, request.y),
             rotation: Rotation::from_degrees(request.rotation_degrees)?,
-            footprint: footprint(asset)?,
-            tint: request.color.as_deref().map(parse_color).transpose()?,
+            footprint: footprint(asset)?.scaled(request.scale.unwrap_or(1.0))?,
+            tint: prop_color(asset, request.color.as_deref())?,
         };
         let id = self.map_mut(map)?.add_prop(prop)?;
         Ok(prop_label(id))
@@ -462,6 +474,55 @@ impl Workspace {
     }
 }
 
+/// The color asked for, or the one Dungeondraft gives the asset by default.
+fn color_of(asset: &Asset, asked: Option<&str>) -> Result<Option<u32>, AppError> {
+    Ok(asked.map(parse_color).transpose()?.or(asset.metrics.color))
+}
+
+fn tint_cells(map: &mut Map, cells: Vec<Cell>, tint: Option<u32>) {
+    if let Some(argb) = tint {
+        for cell in cells {
+            map.tint_floor(cell, argb);
+        }
+    }
+}
+
+/// Muted colors of Dungeondraft's own palette, for colorable props given none.
+const PROP_COLORS: [u32; 8] = [
+    0xff88_5848,
+    0xffac_584c,
+    0xff61_788d,
+    0xff78_9868,
+    0xff90_5868,
+    0xff9c_8868,
+    0xff66_7878,
+    0xff78_6878,
+];
+const WATER_COLOR: u32 = 0xff3c_8ab8;
+const BLOOD_COLOR: u32 = 0xff7a_1515;
+
+/// The color of a prop: the one asked for, else, for a colorable asset, which
+/// Dungeondraft draws bright red without one, a quiet color that stays the same from
+/// one map to the next.
+pub(crate) fn prop_color(asset: &Asset, asked: Option<&str>) -> Result<Option<u32>, AppError> {
+    if let Some(text) = asked {
+        return parse_color(text).map(Some);
+    }
+    if !asset.tags.contains(COLORABLE_TAG) {
+        return Ok(None);
+    }
+    let name = asset.name.to_lowercase();
+    let color = if name.contains("blood") {
+        BLOOD_COLOR
+    } else if name.contains("water") {
+        WATER_COLOR
+    } else {
+        let sum: usize = name.bytes().map(usize::from).sum();
+        PROP_COLORS[sum % PROP_COLORS.len()]
+    };
+    Ok(Some(color))
+}
+
 /// The space a prop of `asset` takes, a cell square when unknown.
 pub(crate) fn footprint(asset: &Asset) -> Result<Footprint, AppError> {
     let size = asset.metrics.size;
@@ -506,7 +567,15 @@ fn snap_door(
 ) -> Result<WallPosition, AppError> {
     let point = CellPosition::new(request.x, request.y);
     match nearest_wall_position(walls, point, half_width) {
-        Some(snapped) if snapped.distance <= MAX_SNAP_DISTANCE => Ok(snapped.position),
+        Some(snapped) if snapped.distance <= MAX_SNAP_DISTANCE => {
+            if snapped.length + DOOR_FIT_TOLERANCE < 2.0 * half_width {
+                return Err(AppError::DoorTooWide {
+                    door: 2.0 * half_width,
+                    wall: snapped.length,
+                });
+            }
+            Ok(snapped.position)
+        }
         nearest => Err(AppError::NoWallNearby {
             owner: request.on.clone(),
             x: request.x,
@@ -615,6 +684,8 @@ pub(crate) mod tests {
             pillars: vec![],
             floor: FLOOR.to_owned(),
             wall: WALL.to_owned(),
+            floor_color: None,
+            wall_color: None,
         }
     }
 
@@ -633,8 +704,27 @@ pub(crate) mod tests {
             x,
             y,
             rotation_degrees,
+            scale: None,
             color: None,
         }
+    }
+
+    #[test]
+    fn doors_wider_than_their_wall_are_refused() {
+        let (mut workspace, _) = workspace();
+        let map = workspace.new_map(20, 20).unwrap();
+        workspace
+            .add_room(&map, &room(rectangle(1, 1, 3, 6)))
+            .unwrap();
+        let roller = |x, y| DoorRequest {
+            asset: ROLLER.to_owned(),
+            ..door_at("R0", x, y)
+        };
+        assert!(matches!(
+            workspace.add_door(&map, &roller(2.5, 1.0)),
+            Err(AppError::DoorTooWide { .. })
+        ));
+        workspace.add_door(&map, &roller(4.0, 4.0)).unwrap();
     }
 
     #[test]
@@ -773,6 +863,7 @@ pub(crate) mod tests {
         let partition = WallRequest {
             points: vec![(6, 0), (6, 8)],
             wall: WALL.to_owned(),
+            color: None,
         };
         assert_eq!(workspace.add_wall(&map, &partition), Ok("W0".to_owned()));
         assert_eq!(
@@ -794,6 +885,7 @@ pub(crate) mod tests {
         let partition = WallRequest {
             points: vec![(6, 0), (6, 8)],
             wall: DOOR.to_owned(),
+            color: None,
         };
         assert!(matches!(
             workspace.add_wall(&map, &partition),
@@ -917,6 +1009,7 @@ pub(crate) mod tests {
         let grating = FloorRequest {
             shape: rectangle(3, 0, 3, 4),
             tileset: FLOOR.to_owned(),
+            color: None,
         };
         assert_eq!(workspace.paint_floor(&map, &grating), Ok(12));
         let wall_as_floor = FloorRequest {
@@ -1110,6 +1203,7 @@ pub(crate) mod tests {
             x: 3.0,
             y: 3.0,
             rotation_degrees: 0.0,
+            scale: None,
             color: color.map(str::to_owned),
         };
         workspace.place_prop(&map, &armchair(None)).unwrap();
@@ -1127,10 +1221,11 @@ pub(crate) mod tests {
             .iter()
             .filter(|warning| warning.contains("colorable"))
             .collect();
-        assert_eq!(
-            colorless,
-            ["prop P0 (arm_chair_01) is colorable but has no color: Dungeondraft draws it red"]
-        );
+        assert!(colorless.is_empty(), "{colorless:?}");
+        let map = workspace.map_mut(&map).unwrap();
+        let tints: Vec<_> = map.props().map(|(_, prop)| prop.tint).collect();
+        assert!(tints[0].is_some_and(|tint| super::PROP_COLORS.contains(&tint)));
+        assert_eq!(tints[1], Some(0xff6b_4a2e));
     }
 
     #[test]

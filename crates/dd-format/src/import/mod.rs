@@ -8,6 +8,7 @@ mod walls;
 use dd_domain::{GridError, GridSize, Map};
 use thiserror::Error;
 
+pub(crate) use self::cells::grid_points;
 use crate::model::{MapFile, World};
 
 const GROUND_LEVEL: &str = "0";

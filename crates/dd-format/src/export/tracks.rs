@@ -13,6 +13,9 @@ const SHARP: f64 = 0.0;
 
 /// A Dungeondraft path for `track`: points relative to the first one, the
 /// last one repeated as Dungeondraft writes it.
+///
+/// Dungeondraft cuts a corner short even at zero smoothness, unless its point
+/// is there twice, so sharp tracks repeat every point.
 pub fn build_path(track: &Track, node_id: NodeId) -> Path {
     let points = track.points();
     let origin = points[0];
@@ -22,8 +25,15 @@ pub fn build_path(track: &Track, node_id: NodeId) -> Path {
             (point.y - origin.y) * CELL_SIZE_PX,
         )
     };
-    let mut edit_points: Vec<Vector2> = points.iter().map(relative).collect();
-    edit_points.extend(points.last().map(relative));
+    let edit_points = if track.smooth() {
+        points.iter().chain(points.last()).map(relative).collect()
+    } else {
+        points
+            .iter()
+            .flat_map(|point| [point, point])
+            .map(relative)
+            .collect()
+    };
     Path {
         position: Vector2::new(origin.x * CELL_SIZE_PX, origin.y * CELL_SIZE_PX),
         rotation: 0.0,
@@ -81,6 +91,10 @@ mod tests {
         let path = build_path(&stripes, NodeId(1));
         assert!(path.smoothness.abs() < f64::EPSILON);
         assert!(path.closed_loop);
+        // Every corner twice, or Dungeondraft cuts it.
+        assert_eq!(path.edit_points.0.len(), 4);
+        assert_eq!(path.edit_points.0[0], path.edit_points.0[1]);
+        assert_eq!(path.edit_points.0[2], path.edit_points.0[3]);
     }
 
     #[test]

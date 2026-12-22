@@ -46,6 +46,8 @@
 //!
 //! [[room]]                     # R0, R1... in order
 //! shape = { type = "rectangle", x = 1, y = 1, width = 12, height = 8 }
+//! # floor_color = "6b5a48"     # tint; Dungeondraft's own floors and walls are line art
+//! # wall_color = "4a4038"      # made to be tinted, and take their usual color if unset
 //! pillars = [{ type = "rectangle", x = 6, y = 4, width = 1, height = 1 }]
 //!
 //! [[wall]]                     # W0, W1...
@@ -280,6 +282,8 @@ struct RoomPlan {
     pillars: Vec<ShapePlan>,
     floor: Option<String>,
     wall: Option<String>,
+    floor_color: Option<String>,
+    wall_color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -287,6 +291,7 @@ struct RoomPlan {
 struct WallPlan {
     points: Vec<[i32; 2]>,
     wall: Option<String>,
+    color: Option<String>,
 }
 
 /// A structure (`kind` and its fields), with an optional wall texture.
@@ -295,6 +300,7 @@ struct StructurePlan {
     #[serde(flatten)]
     shape: StructureShape,
     wall: Option<String>,
+    color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -313,6 +319,8 @@ struct PropPlan {
     /// Clockwise degrees, any angle.
     #[serde(default)]
     rotation: f64,
+    /// Drawn this many times its size.
+    scale: Option<f64>,
     color: Option<String>,
 }
 
@@ -373,6 +381,7 @@ struct PathPlan {
 struct FloorPlan {
     shape: ShapePlan,
     tileset: String,
+    color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -599,6 +608,8 @@ impl RoomPlan {
             pillars: self.pillars.iter().map(Shape::from).collect(),
             floor: styled(self.floor.as_ref(), style.floor.as_ref(), "floor")?,
             wall: styled(self.wall.as_ref(), style.wall.as_ref(), "wall")?,
+            floor_color: self.floor_color.clone(),
+            wall_color: self.wall_color.clone(),
         })
     }
 }
@@ -608,6 +619,7 @@ impl StructurePlan {
         Ok(StructureRequest {
             shape: self.shape.clone(),
             wall: styled(self.wall.as_ref(), style.wall.as_ref(), "wall")?,
+            color: self.color.clone(),
         })
     }
 }
@@ -617,6 +629,7 @@ impl WallPlan {
         Ok(WallRequest {
             points: points(&self.points),
             wall: styled(self.wall.as_ref(), style.wall.as_ref(), "wall")?,
+            color: self.color.clone(),
         })
     }
 }
@@ -641,6 +654,7 @@ impl PropPlan {
             x,
             y,
             rotation_degrees: self.rotation,
+            scale: self.scale,
             color: self.color.clone(),
         }
     }
@@ -739,6 +753,7 @@ impl FloorPlan {
         FloorRequest {
             shape: (&self.shape).into(),
             tileset: self.tileset.clone(),
+            color: self.color.clone(),
         }
     }
 }

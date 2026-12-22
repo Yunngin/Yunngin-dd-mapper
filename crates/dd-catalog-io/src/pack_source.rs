@@ -140,6 +140,7 @@ fn assets_with_sizes<R: Read + Seek>(
         .iter()
         .map(|entry| (entry.path.as_str(), entry))
         .collect();
+    let colors = default_colors(archive, &index, &layout);
     let mut assets = Vec::new();
     for entry in &index.entries {
         let Some(mut asset) = texture_asset(&entry.path) else {
@@ -148,6 +149,7 @@ fn assets_with_sizes<R: Read + Seek>(
         if let Some(labels) = tags.get(asset.path.as_str()) {
             asset.tags.extend(labels.iter().cloned());
         }
+        asset.metrics.color = colors.get(asset.path.as_str()).copied();
         if has_footprint(asset.kind) {
             asset.metrics.size = match known.get(asset.path.as_str()) {
                 Some(size) => Some(*size),
@@ -172,6 +174,45 @@ struct Manifest {
     keywords: String,
     #[serde(rename = "allow_3rd_party_mapping_software_to_read")]
     allow_reading: bool,
+}
+
+/// A `data/walls/*.dungeondraft_wall` or `data/tilesets/*.dungeondraft_tileset` file.
+#[derive(Debug, Deserialize)]
+struct Swatch {
+    path: String,
+    color: String,
+}
+
+/// The default color of floors and walls, by asset path. Files that do not read as
+/// expected are passed over: a missing color is only a white floor.
+fn default_colors<R: Read + Seek>(
+    archive: &mut R,
+    index: &PckIndex,
+    layout: &PackLayout,
+) -> HashMap<String, u32> {
+    let mut colors = HashMap::new();
+    for entry in &index.entries {
+        let named = [".dungeondraft_wall", ".dungeondraft_tileset"]
+            .iter()
+            .any(|extension| entry.path.ends_with(extension));
+        if !named {
+            continue;
+        }
+        let Ok(swatch) = read_json::<R, Swatch>(archive, entry) else {
+            continue;
+        };
+        let digits = swatch.color.trim_start_matches('#');
+        let Ok(value) = u32::from_str_radix(digits, 16) else {
+            continue;
+        };
+        let argb = match digits.len() {
+            6 => 0xff00_0000 | value,
+            8 => value,
+            _ => continue,
+        };
+        colors.insert(format!("{}{}", layout.root, swatch.path), argb);
+    }
+    colors
 }
 
 #[derive(Debug, Default, Deserialize)]

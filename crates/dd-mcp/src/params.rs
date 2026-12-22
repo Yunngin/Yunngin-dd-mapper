@@ -82,6 +82,11 @@ pub struct RoomAddParams {
     pub floor: String,
     /// Asset path of a wall texture (`catalog_search` kind `wall`).
     pub wall: String,
+    /// `RRGGBB` tint of the floor. Dungeondraft's own floors are line art made to be
+    /// tinted: the same tileset in another color is another floor. Its usual color if unset.
+    pub floor_color: Option<String>,
+    /// `RRGGBB` tint of the walls; the usual color of the texture if unset.
+    pub wall_color: Option<String>,
 }
 
 impl RoomAddParams {
@@ -91,6 +96,8 @@ impl RoomAddParams {
             pillars: self.pillars.into_iter().map(Shape::from).collect(),
             floor: self.floor,
             wall: self.wall,
+            floor_color: self.floor_color,
+            wall_color: self.wall_color,
         };
         (self.map_id, request)
     }
@@ -104,6 +111,8 @@ pub struct WallAddParams {
     pub points: Vec<[i32; 2]>,
     /// Asset path of a wall texture (`catalog_search` kind `wall`).
     pub wall: String,
+    /// `RRGGBB` tint; the usual color of the texture if unset.
+    pub color: Option<String>,
 }
 
 impl WallAddParams {
@@ -111,6 +120,7 @@ impl WallAddParams {
         let request = WallRequest {
             points: self.points.into_iter().map(|[x, y]| (x, y)).collect(),
             wall: self.wall,
+            color: self.color,
         };
         (self.map_id, request)
     }
@@ -247,6 +257,9 @@ pub struct PropPlaceParams {
     /// Clockwise rotation in degrees, any angle: 90 turns a prop facing south to face west.
     #[serde(default)]
     pub rotation: f64,
+    /// Draw it this many times its size, when an asset is too small or too large for
+    /// what it shows: 2 doubles it. Default 1.
+    pub scale: Option<f64>,
     /// `RRGGBB` or `AARRGGBB` custom color, for assets Dungeondraft lets color
     /// (stains, puddles, cloth, colorable `_CLR` objects).
     pub color: Option<String>,
@@ -259,6 +272,7 @@ impl PropPlaceParams {
             x: self.x,
             y: self.y,
             rotation_degrees: self.rotation,
+            scale: self.scale,
             color: self.color,
         };
         (self.map_id, request)
@@ -464,6 +478,8 @@ pub struct FloorPaintParams {
     pub shape: ShapeParams,
     /// Asset path of a floor tileset (`catalog_search` kind `tileset`).
     pub tileset: String,
+    /// `RRGGBB` tint; the usual color of the tileset if unset.
+    pub color: Option<String>,
 }
 
 impl FloorPaintParams {
@@ -471,6 +487,7 @@ impl FloorPaintParams {
         let request = FloorRequest {
             shape: self.shape.into(),
             tileset: self.tileset,
+            color: self.color,
         };
         (self.map_id, request)
     }
@@ -826,6 +843,8 @@ pub struct StructureAddParams {
     pub shape: StructureParam,
     /// Asset path of a wall texture (`catalog_search` kind `wall`).
     pub wall: String,
+    /// `RRGGBB` tint; the usual color of the texture if unset.
+    pub color: Option<String>,
 }
 
 impl StructureAddParams {
@@ -833,6 +852,7 @@ impl StructureAddParams {
         let request = StructureRequest {
             shape: self.shape.into(),
             wall: self.wall,
+            color: self.color,
         };
         (self.map_id, request)
     }

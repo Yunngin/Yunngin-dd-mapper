@@ -15,6 +15,8 @@ pub struct Rotation(f64);
 pub struct Footprint {
     width: f64,
     height: f64,
+    /// How much larger than its asset the prop is drawn.
+    scale: f64,
 }
 
 /// A placed asset: furniture, crate, decoration...
@@ -81,7 +83,29 @@ impl Footprint {
         if !(positive(width) && positive(height)) {
             return Err(PropError::InvalidFootprint { width, height });
         }
-        Ok(Self { width, height })
+        Ok(Self {
+            width,
+            height,
+            scale: 1.0,
+        })
+    }
+
+    /// The footprint drawn `scale` times larger.
+    ///
+    /// # Errors
+    /// Fails unless the result is finite and positive.
+    pub fn scaled(self, scale: f64) -> Result<Self, PropError> {
+        let grown = Self::new(self.width * scale, self.height * scale)?;
+        Ok(Self {
+            scale: self.scale * scale,
+            ..grown
+        })
+    }
+
+    /// How much larger than its asset the prop is drawn, 1 being as is.
+    #[must_use]
+    pub const fn scale(self) -> f64 {
+        self.scale
     }
 
     #[must_use]
@@ -102,6 +126,7 @@ impl Footprint {
         Self {
             width: (self.width * cos).abs() + (self.height * sin).abs(),
             height: (self.width * sin).abs() + (self.height * cos).abs(),
+            scale: self.scale,
         }
     }
 }

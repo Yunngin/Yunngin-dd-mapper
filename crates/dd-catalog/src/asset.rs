@@ -30,6 +30,9 @@ pub struct AssetMetrics {
     pub anchor: Option<Anchor>,
     /// Half-width of a door or window, in pixels.
     pub portal_radius: Option<f64>,
+    /// ARGB color Dungeondraft gives the asset by default: floors and walls drawn as
+    /// line art are white without it.
+    pub color: Option<u32>,
 }
 
 impl AssetMetrics {
@@ -38,6 +41,7 @@ impl AssetMetrics {
         self.size = newer.size.or(self.size);
         self.anchor = newer.anchor.or(self.anchor);
         self.portal_radius = newer.portal_radius.or(self.portal_radius);
+        self.color = newer.color.or(self.color);
     }
 }
 
@@ -139,6 +143,7 @@ mod tests {
             }),
             anchor: Some(Anchor::Center),
             portal_radius: None,
+            color: Some(0xff60_5f58),
         };
         metrics.update(&AssetMetrics {
             anchor: Some(Anchor::Wall),
@@ -154,6 +159,7 @@ mod tests {
                 }),
                 anchor: Some(Anchor::Wall),
                 portal_radius: Some(154.0),
+                color: Some(0xff60_5f58),
             }
         );
     }

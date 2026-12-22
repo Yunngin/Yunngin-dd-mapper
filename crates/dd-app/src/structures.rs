@@ -108,6 +108,8 @@ pub struct StructureRequest {
     pub shape: StructureShape,
     /// Asset path of the wall texture.
     pub wall: String,
+    /// `RRGGBB` or `AARRGGBB`; the wall's own default color when unset.
+    pub color: Option<String>,
 }
 
 impl StructureShape {

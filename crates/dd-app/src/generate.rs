@@ -137,6 +137,8 @@ impl Workspace {
             pillars: Vec::new(),
             floor: request.floor.clone(),
             wall: request.wall.clone(),
+            floor_color: None,
+            wall_color: None,
         };
         let room = self.add_room(&map, &outline)?.id;
         let walls = self.add_partitions(&map, &layout, &request.wall)?;
@@ -176,6 +178,7 @@ impl Workspace {
                 let request = WallRequest {
                     points: points.iter().map(|point| (point.x, point.y)).collect(),
                     wall: wall.to_owned(),
+                    color: None,
                 };
                 self.add_wall(map, &request)
             })

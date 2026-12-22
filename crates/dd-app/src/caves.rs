@@ -387,6 +387,7 @@ mod tests {
             x: 10.0,
             y: 8.0,
             rotation_degrees: 0.0,
+            scale: None,
             color: None,
         };
         workspace.place_prop(&map, &boulder).unwrap();

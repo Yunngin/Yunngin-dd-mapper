@@ -7,6 +7,11 @@ pub struct NodeIdAllocator {
 }
 
 impl NodeIdAllocator {
+    /// Counts on from `next`, past the ids an edited map already uses.
+    pub fn starting_at(next: NodeId) -> Self {
+        Self { next: next.0 }
+    }
+
     pub fn allocate(&mut self) -> NodeId {
         let id = NodeId(self.next);
         self.next += 1;

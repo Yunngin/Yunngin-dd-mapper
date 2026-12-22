@@ -17,7 +17,10 @@ encounters, `City Scale` for whole buildings on a zoomed-out town or district ma
 there, a building is rooms and walls. Floors, walls, doors and other packs carry no scale \
 tag, so search them without one. For battle maps prefer the straight top-down sets (names \
 starting with TDV Props, 201 Sci-fi Assets, Halloween Assets); the benches, playground, \
-fountains, vehicles and aircraft are drawn at an angle, so use them sparingly.";
+fountains, vehicles and aircraft are drawn at an angle, so use them sparingly. \
+Dungeondraft's own floors and walls (`res://textures/...`) are line art made to be tinted: \
+floor_color, wall_color and color turn one tileset into many, so vary them between rooms \
+and maps; left out, they take their usual color.";
 
 pub const GENERAL_PROMPT_NAME: &str = "design_location";
 
@@ -95,7 +98,8 @@ materials (worn, clean, grated variants of the same style), never a patchwork.
 8. Furnish with prop_place: the piece that tells the room's purpose first \
 (a machine, a forge, bunks, an altar), then line the walls with \
 prop_scatter along_walls=true (lockers, shelves, barrels, pipes, crates). \
-Footprints are real sizes in cells; keep doorways free. Assets tagged \
+Footprints are real sizes in cells; keep doorways free. When a piece is clearly \
+the wrong size for what it shows, place it with `scale`. Assets tagged \
 Colorable come out raw red: give each one a color (color=), wood brown for furniture, \
 muted tones for cloth. Rotation turns \
 the picture clockwise: a seat drawn facing down (south) at 0 degrees faces west at 90, \

@@ -13,6 +13,7 @@ const FREE_WALL_TYPE: i32 = 1;
 struct Loop {
     ring: Polygon,
     texture: AssetPath,
+    color: u32,
 }
 
 pub fn import_walls(importer: &mut Importer, level: &Level) {
@@ -39,7 +40,11 @@ fn room_loop(importer: &mut Importer, wall: &Wall) -> Option<Loop> {
         .map_err(|error| importer.warn(format!("wall {} is skipped: {error}", wall.node_id.0)))
         .ok()?;
     let texture = asset(importer, wall)?;
-    Some(Loop { ring, texture })
+    Some(Loop {
+        ring,
+        texture,
+        color: wall.color.0,
+    })
 }
 
 fn import_partition(importer: &mut Importer, wall: &Wall) {
@@ -60,7 +65,7 @@ fn import_partition(importer: &mut Importer, wall: &Wall) {
         .and_then(|partition| {
             importer
                 .map
-                .add_partition(partition)
+                .add_partition(partition.with_tint(Some(wall.color.0)))
                 .map_err(|error| error.to_string())
         });
     if let Err(error) = added {
@@ -87,10 +92,10 @@ fn import_rooms(importer: &mut Importer, loops: &[Loop]) {
         .iter()
         .zip(&containers)
         .map(|(candidate, around)| {
-            around
-                .len()
-                .is_multiple_of(2)
-                .then(|| Room::new(candidate.ring.clone(), candidate.texture.clone()))
+            around.len().is_multiple_of(2).then(|| {
+                Room::new(candidate.ring.clone(), candidate.texture.clone())
+                    .with_wall_tint(Some(candidate.color))
+            })
         })
         .collect();
     for (index, around) in containers.iter().enumerate() {

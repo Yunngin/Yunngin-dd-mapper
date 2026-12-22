@@ -14,7 +14,7 @@ pub fn build_object(prop: &Prop, node_id: NodeId) -> Object {
     Object {
         position: Vector2::new(prop.center.x * CELL_SIZE_PX, prop.center.y * CELL_SIZE_PX),
         rotation: radians(prop.rotation),
-        scale: Vector2::new(1.0, 1.0),
+        scale: Vector2::new(prop.footprint.scale(), prop.footprint.scale()),
         mirror: false,
         texture: prop.asset.as_str().to_owned(),
         layer: DEFAULT_OBJECT_LAYER,

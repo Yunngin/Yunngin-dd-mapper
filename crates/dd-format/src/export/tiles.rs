@@ -15,14 +15,18 @@ pub fn build_tiles(map: &Map, mut lookup: BTreeMap<u32, String>) -> Tiles {
     let grid = map.grid();
     let cell_count = cell_count(grid);
     let mut cells = vec![EMPTY_CELL; cell_count];
+    let mut colors = vec![Color::WHITE; cell_count];
     for (cell, tileset) in map.floor() {
         if let Some(index) = cell_index(grid, cell) {
             cells[index] = tileset_index(&mut lookup, tileset.as_str());
+            if let Some(argb) = map.floor_tint(cell) {
+                colors[index] = Color(argb);
+            }
         }
     }
     Tiles {
         cells: PoolIntArray(cells),
-        colors: vec![Color::WHITE; cell_count],
+        colors,
         lookup,
     }
 }
