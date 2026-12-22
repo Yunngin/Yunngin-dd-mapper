@@ -18,6 +18,8 @@ there, a building is rooms and walls. Floors, walls, doors and other packs carry
 tag, so search them without one. For battle maps prefer the straight top-down sets (names \
 starting with TDV Props, 201 Sci-fi Assets, Halloween Assets); the benches, playground, \
 fountains, vehicles and aircraft are drawn at an angle, so use them sparingly. \
+Images named LineArtOnly are bare outlines the ground shows through: only use them when \
+asked for line art. \
 Dungeondraft's own floors and walls (`res://textures/...`) are line art made to be tinted: \
 floor_color, wall_color and color turn one tileset into many, so vary them between rooms \
 and maps; left out, they take their usual color.";

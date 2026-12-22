@@ -95,10 +95,10 @@ pub fn pack_from_archive<R: Read + Seek>(archive: &mut R) -> Result<Option<PackI
     let manifest = read_manifest(archive, &index)?;
     Ok(manifest.map(|manifest| PackInfo {
         id: manifest.id,
-        name: manifest.name,
+        name: text_of(&manifest.name),
         version: text_of(&manifest.version),
-        author: manifest.author,
-        keywords: manifest.keywords,
+        author: text_of(&manifest.author),
+        keywords: text_of(&manifest.keywords),
     }))
 }
 
@@ -165,13 +165,14 @@ fn assets_with_sizes<R: Read + Seek>(
 struct Manifest {
     id: String,
     #[serde(default)]
-    name: String,
+    name: serde_json::Value,
     #[serde(default)]
     version: serde_json::Value,
     #[serde(default)]
-    author: String,
+    author: serde_json::Value,
+    /// Null in packs made by older versions of Dungeondraft.
     #[serde(default)]
-    keywords: String,
+    keywords: serde_json::Value,
     #[serde(rename = "allow_3rd_party_mapping_software_to_read")]
     allow_reading: bool,
 }

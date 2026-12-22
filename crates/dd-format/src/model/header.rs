@@ -17,9 +17,10 @@ pub struct Header {
 pub struct PackEntry {
     pub name: String,
     pub id: String,
-    pub version: String,
-    pub author: String,
-    pub keywords: String,
+    /// Text, or null in maps using older packs, like the author and keywords.
+    pub version: Value,
+    pub author: Value,
+    pub keywords: Value,
     #[serde(rename = "allow_3rd_party_mapping_software_to_read")]
     pub allow_reading: bool,
     pub custom_color_overrides: Value,

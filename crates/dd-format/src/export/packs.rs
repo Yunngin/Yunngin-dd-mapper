@@ -61,9 +61,9 @@ fn pack_entry(id: &str, manifest: Option<&PackManifest>) -> PackEntry {
     PackEntry {
         name: text(|pack| &pack.name).unwrap_or_else(|| id.to_owned()),
         id: id.to_owned(),
-        version: text(|pack| &pack.version).unwrap_or_default(),
-        author: text(|pack| &pack.author).unwrap_or_default(),
-        keywords: text(|pack| &pack.keywords).unwrap_or_default(),
+        version: text(|pack| &pack.version).unwrap_or_default().into(),
+        author: text(|pack| &pack.author).unwrap_or_default().into(),
+        keywords: text(|pack| &pack.keywords).unwrap_or_default().into(),
         allow_reading: false,
         custom_color_overrides: json!({
             "enabled": false,

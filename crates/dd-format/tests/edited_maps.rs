@@ -134,3 +134,15 @@ fn a_prop_put_back_larger_replaces_the_original() {
     assert!((prop.footprint.scale() - 2.0).abs() < 1e-9);
     assert!((prop.footprint.width() - 2.0).abs() < 1e-9);
 }
+
+#[test]
+fn maps_using_old_packs_without_keywords_open_and_stay_the_same() {
+    let text = FIXTURES[3]
+        .1
+        .replacen("\"keywords\": \"", "\"keywords\": null, \"unused\": \"", 1);
+    assert_ne!(text, FIXTURES[3].1);
+    let (file, map) = open(&text);
+    let saved = export_map(&map, &file, &editing()).unwrap();
+    assert_eq!(saved.to_text().unwrap(), file.to_text().unwrap());
+    assert!(saved.to_text().unwrap().contains("\"keywords\": null"));
+}
