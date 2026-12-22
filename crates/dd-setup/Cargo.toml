@@ -16,6 +16,7 @@ dd-domain.workspace = true
 dd-format.workspace = true
 dd-render.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 
 [lints]

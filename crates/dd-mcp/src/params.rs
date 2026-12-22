@@ -320,7 +320,7 @@ pub struct CatalogSearchParams {
     /// Tags every result must carry.
     #[serde(default)]
     pub tags: Vec<String>,
-    /// Pack id such as `LOREGD01`, or `default` for Dungeondraft's own assets.
+    /// Pack id (8 letters and digits), or `default` for Dungeondraft's own assets.
     pub pack: Option<String>,
     /// At most this many results, 20 by default.
     pub limit: Option<usize>,

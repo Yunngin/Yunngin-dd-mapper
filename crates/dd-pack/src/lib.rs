@@ -63,7 +63,8 @@ pub struct PackImage {
 /// crate is a crate's size and the arrangement keeps its spacing.
 ///
 /// A set is named `"Set"`, `"Genre - Set"`, or by a prefix ending in `*`. For a size, a
-/// matching file-name keyword wins over the set alone, and the longest keyword wins.
+/// matching file-name keyword wins over the set alone, and among keywords the one
+/// that starts earliest in the name wins, then the longest.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scales {
@@ -151,17 +152,21 @@ impl Scales {
     #[must_use]
     pub fn cells(&self, genre: &str, set: &str, file: &str) -> Option<f64> {
         let file = file.to_lowercase();
-        let mut best: Option<(usize, f64)> = None;
+        // Names read object first, then style and color: `box_3-Stylized-02-WhiteBoard` is a
+        // box. The keyword that starts earliest wins, then the longest one.
+        let mut best: Option<((usize, std::cmp::Reverse<usize>), f64)> = None;
         let mut whole_set = None;
         for (key, cells) in &self.sizes {
             match key.split_once('/') {
                 Some((pattern, keyword)) => {
                     let keyword = keyword.to_lowercase();
                     if names_set(pattern, genre, set)
-                        && file.contains(&keyword)
-                        && best.is_none_or(|(length, _)| keyword.len() > length)
+                        && let Some(start) = file.find(&keyword)
                     {
-                        best = Some((keyword.len(), *cells));
+                        let rank = (start, std::cmp::Reverse(keyword.len()));
+                        if best.is_none_or(|(other, _)| rank < other) {
+                            best = Some((rank, *cells));
+                        }
                     }
                 }
                 None if names_set(key, genre, set) => whole_set = Some(*cells),

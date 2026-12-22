@@ -1,6 +1,7 @@
 //! Command-line configuration, and the catalog and workspace it describes.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use dd_app::Workspace;
 use dd_catalog::{AssetSource, Catalog, SourceError};
@@ -9,6 +10,7 @@ use dd_format::model::MapFile;
 
 use crate::adapters::{DungeondraftFiles, SchematicRenderer};
 use crate::library::library_packs;
+use crate::sizes::{self, SizeCache};
 
 /// Help for the options choosing where assets and templates come from.
 pub const SOURCE_OPTIONS: &str = "  --config <file.toml>   read these options from a file (see forge.example.toml)
@@ -137,8 +139,17 @@ impl Config {
             .map(PackIndexSource::new)
             .collect();
         let mut library = Vec::new();
+        let sizes = self
+            .output
+            .as_ref()
+            .map(|output| Arc::new(SizeCache::load(output.join(sizes::FILE_NAME))));
         for root in &self.library {
-            library.extend(library_packs(root)?);
+            for pack in library_packs(root)? {
+                library.push(match &sizes {
+                    Some(sizes) => pack.remembering(Arc::clone(sizes)),
+                    None => pack,
+                });
+            }
         }
         let harvester = MapHarvester::new(files_with_extensions(&self.maps, &[MAP_EXTENSION])?);
         let notes = self.catalog.as_ref().map(TomlCatalogSource::new);
@@ -152,6 +163,12 @@ impl Config {
             sources.push(notes);
         }
         let catalog = Catalog::from_sources(&sources)?;
+        if let Some(sizes) = &sizes
+            && !library.is_empty()
+            && let Err(error) = sizes.save()
+        {
+            eprintln!("cannot remember the image sizes: {error}");
+        }
         // Stdout may carry a protocol: warnings go to stderr.
         for pack in &library {
             if let Some(reason) = pack.skipped() {

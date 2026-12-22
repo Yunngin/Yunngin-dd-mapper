@@ -48,9 +48,22 @@ impl PackIndexSource {
 }
 
 impl PackIndexSource {
+    /// The pack's assets, taking the size of an image from `known` when it is there
+    /// instead of reading the image: on a hard disk, tens of thousands of small reads
+    /// take minutes.
+    ///
+    /// # Errors
+    /// Fails as [`AssetSource::assets`] does.
+    pub fn assets_with_sizes(
+        &self,
+        known: &HashMap<String, CellSize>,
+    ) -> Result<Vec<Asset>, SourceError> {
+        self.read(|archive| assets_with_sizes(archive, known))
+    }
+
     fn read<T>(
         &self,
-        reader: fn(&mut BufReader<File>) -> Result<T, PackError>,
+        reader: impl Fn(&mut BufReader<File>) -> Result<T, PackError>,
     ) -> Result<T, SourceError> {
         let read = || -> Result<T, PackError> {
             let mut archive = BufReader::new(File::open(&self.archive)?);
@@ -104,6 +117,13 @@ fn text_of(value: &serde_json::Value) -> String {
 /// Fails when the archive or its metadata cannot be read, or when the pack
 /// does not allow third-party mapping software to read it.
 pub fn assets_from_archive<R: Read + Seek>(archive: &mut R) -> Result<Vec<Asset>, PackError> {
+    assets_with_sizes(archive, &HashMap::new())
+}
+
+fn assets_with_sizes<R: Read + Seek>(
+    archive: &mut R,
+    known: &HashMap<String, CellSize>,
+) -> Result<Vec<Asset>, PackError> {
     let index = PckIndex::read(archive)?;
     let manifest = read_manifest(archive, &index)?;
     if let Some(manifest) = &manifest
@@ -129,7 +149,10 @@ pub fn assets_from_archive<R: Read + Seek>(archive: &mut R) -> Result<Vec<Asset>
             asset.tags.extend(labels.iter().cloned());
         }
         if has_footprint(asset.kind) {
-            asset.metrics.size = texture_size(archive, entry, &entries_by_path)?.map(to_cells);
+            asset.metrics.size = match known.get(asset.path.as_str()) {
+                Some(size) => Some(*size),
+                None => texture_size(archive, entry, &entries_by_path)?.map(to_cells),
+            };
         }
         assets.push(asset);
     }

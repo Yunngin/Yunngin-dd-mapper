@@ -519,7 +519,7 @@ async fn offers_design_prompts_for_any_setting_and_for_40k() {
     for step in [
         "an underhive den",
         "Imperium Maledictum",
-        "Grimdorx",
+        "grimdark props",
         "prop_scatter",
     ] {
         assert!(warhammer.contains(step), "{step} missing from {warhammer}");

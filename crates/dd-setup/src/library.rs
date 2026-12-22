@@ -8,10 +8,12 @@
 //! an older one whose `pack.json` does not say (treated as a no), or a damaged one.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use dd_catalog::{Asset, AssetSource, PackInfo, SourceError};
 use dd_catalog_io::PackIndexSource;
+
+use crate::sizes::SizeCache;
 
 const PACK_EXTENSIONS: [&str; 2] = ["dungeondraft_pack", "pck"];
 
@@ -21,6 +23,7 @@ pub struct LibraryPack {
     source: PackIndexSource,
     tags: Vec<String>,
     skipped: Mutex<Option<String>>,
+    sizes: Option<Arc<SizeCache>>,
 }
 
 impl LibraryPack {
@@ -31,7 +34,15 @@ impl LibraryPack {
             file,
             tags,
             skipped: Mutex::new(None),
+            sizes: None,
         }
+    }
+
+    /// Takes image sizes from `sizes` when the pack has not changed, and adds them to it.
+    #[must_use]
+    pub fn remembering(mut self, sizes: Arc<SizeCache>) -> Self {
+        self.sizes = Some(sizes);
+        self
     }
 
     #[must_use]
@@ -48,8 +59,15 @@ impl LibraryPack {
 
 impl AssetSource for LibraryPack {
     fn assets(&self) -> Result<Vec<Asset>, SourceError> {
-        match self.source.assets() {
+        let read = match &self.sizes {
+            Some(sizes) => self.source.assets_with_sizes(&sizes.known(&self.file)),
+            None => self.source.assets(),
+        };
+        match read {
             Ok(mut assets) => {
+                if let Some(sizes) = &self.sizes {
+                    sizes.remember(&self.file, &assets);
+                }
                 for asset in &mut assets {
                     asset.tags.extend(self.tags.iter().cloned());
                 }

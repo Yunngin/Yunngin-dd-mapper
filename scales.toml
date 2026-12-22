@@ -1,5 +1,6 @@
 # Size and map scale of every set in F:\\Dungeondraft Assets, for dd-pack --scales.
 # Sizes are the length of an image's longest side in 5-ft grid cells (256 px each), shadow included.
+# A keyword matches anywhere in the file name; the one that starts earliest wins, then the longest.
 # Images are only ever shrunk. Adjust a line and rebuild that set's pack to resize it.
 # Battle = zoomed-in tactical maps, City = zoomed-out city or district maps, Regional = overland maps.
 
@@ -177,6 +178,25 @@ pieces = ["TDV Props*"]
 "TDV Props*/waterjug" = 0.3
 "TDV Props*/wheeltray" = 0.5
 "TDV Props*/whiteboard" = 1.2
+"TDV Props*/tank__container" = 4.0
+"TDV Props*/road_cone" = 0.3
+"TDV Props*/tdv52_1_43" = 4.0
+"TDV Props*/anvil" = 0.5
+"TDV Props*/bag" = 0.5
+"TDV Props*/banner" = 1.0
+"TDV Props*/boat" = 3.0
+"TDV Props*/book" = 0.2
+"TDV Props*/candle" = 0.2
+"TDV Props*/cannon" = 2.0
+"TDV Props*/cannonballs" = 0.3
+"TDV Props*/chest" = 0.7
+"TDV Props*/coalpile" = 2.0
+"TDV Props*/coinspile" = 0.4
+"TDV Props*/merchantstall" = 2.5
+"TDV Props*/nailspile" = 0.3
+"TDV Props*/sacks" = 1.0
+"TDV Props*/traincart" = 2.0
+"TDV Props*/woodpile" = 1.0
 # --- Battle scale: top-down 201 Sci-fi Assets
 "201 Sci-fi Assets" = 1.0
 "201 Sci-fi Assets/aircraft" = 6
@@ -289,6 +309,7 @@ pieces = ["TDV Props*"]
 "Halloween Assets/tombstone" = 0.8
 "Halloween Assets/tree" = 3
 "Halloween Assets/witch hat" = 0.3
+"Halloween Assets/potion cooking pot" = 0.8
 # --- City scale: isometric buildings
 "3 Story Buildings" = 5
 "Classic Buildings" = 4

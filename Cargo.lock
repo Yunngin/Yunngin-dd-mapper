@@ -383,6 +383,7 @@ dependencies = [
  "dd-format",
  "dd-render",
  "serde",
+ "serde_json",
  "toml",
 ]
 

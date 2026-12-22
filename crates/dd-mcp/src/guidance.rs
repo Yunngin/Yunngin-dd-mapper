@@ -9,7 +9,15 @@ clutter (prop_scatter), a floor per room (floor_paint) and a background \
 (map_background), and dim the ambient light (map_ambient). Check your work \
 with map_preview (an image with R/W/D/P/L ids) and map_describe, fix it, run map_validate, and \
 finish with map_save. Read the catalog://summary resource to know which packs \
-are available.";
+are available. \
+Packs built from the user's own images carry a map-scale tag. Settle the map's scale \
+first, then search with that tag: `Battle Scale` for tactical maps of rooms and \
+encounters, `City Scale` for whole buildings on a zoomed-out town or district map, \
+`Regional Scale` for overland maps. Never put City or Regional pieces on a battle map: \
+there, a building is rooms and walls. Floors, walls, doors and other packs carry no scale \
+tag, so search them without one. For battle maps prefer the straight top-down sets (names \
+starting with TDV Props, 201 Sci-fi Assets, Halloween Assets); the benches, playground, \
+fountains, vehicles and aircraft are drawn at an angle, so use them sparingly.";
 
 pub const GENERAL_PROMPT_NAME: &str = "design_location";
 
@@ -26,12 +34,11 @@ const GENERAL_ASSET_RULE: &str = "Keep every prop in the setting: one era and on
 style. Packs mix several worlds, so read names and folders in catalog_search before \
 placing anything, and leave out what belongs elsewhere.";
 
-/// The LORE packs mix eras: only Grimdorx is grimdark through and through.
-const WARHAMMER_ASSET_RULE: &str = "Stay in the 41st millennium: take props from the \
-Grimdorx pack (LOREGD01: aquilas, skulls, Imperial crates, Militarum vehicles, gothic \
-furniture, blood and gang decals) first; take only generic industrial pieces (pipes, \
-shelves, drums, catwalks) from the other packs, never their modern or post-apocalyptic \
-props (cars, sofas, cardboard boxes, street graffiti, robots, diner furniture).";
+/// Leaves out what breaks the setting; names no pack, since libraries differ.
+const WARHAMMER_ASSET_RULE: &str = "Stay in the 41st millennium: take grimdark props \
+(aquilas, skulls, military crates and vehicles, gothic furniture, blood and gang decals) \
+first where the catalog has them; then generic industrial pieces (pipes, shelves, drums, \
+catwalks), never modern or post-apocalyptic props (cars, sofas, cardboard boxes, street graffiti, robots, diner furniture).";
 
 /// The design workflow for `brief`, in any `setting`.
 pub fn general_prompt(brief: &str, setting: &str) -> String {
@@ -90,9 +97,9 @@ materials (worn, clean, grated variants of the same style), never a patchwork.
 prop_scatter along_walls=true (lockers, shelves, barrels, pipes, crates). \
 Footprints are real sizes in cells; keep doorways free. Assets tagged \
 Colorable come out raw red: give each one a color (color=), wood brown for furniture, \
-muted tones for cloth. Seats and consoles of \
-the LORE packs face down (south) at 0 degrees, west at 90, north at 180 and \
-east at 270; to turn a prop, prop_remove it and place it again.
+muted tones for cloth. Rotation turns \
+the picture clockwise: a seat drawn facing down (south) at 0 degrees faces west at 90, \
+north at 180 and east at 270; to turn a prop, prop_remove it and place it again.
 9. Light: dim the ambient light with map_ambient (404858 for a dim interior, \
 202838 for a dark ruin), then put a light in every room with light_add. Prefer \
 plain glows such as res://textures/lights/soft.png: caged and window lights \

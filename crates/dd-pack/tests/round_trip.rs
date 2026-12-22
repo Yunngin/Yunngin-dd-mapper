@@ -325,3 +325,33 @@ fn sets_sized_by_piece_size_each_object_in_an_arrangement() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The scales file shipped with the fork, on names taken from the real library.
+#[test]
+fn color_names_never_decide_a_size() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scales.toml");
+    let scales: Scales = toml::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    for (name, cells) in [
+        ("TDV1_1_box_3-Stylized-02-WhiteBoard.png", 0.5),
+        ("TDV1_1_box_3-Stylized-02-DarkKraftDarkPallet.png", 0.5),
+        ("TDV1_1_basket_2-Realistic-03-GreenBarrel.png", 0.4),
+        ("TDV1_1_pole_2-CelShade-01-SignalRed.png", 0.3),
+        ("TDV1566_1_road_cone_1-CelShade-01-SignalRed.png", 0.3),
+        ("TDV1_1_table_2-CelShade-01-BlackTopGreyChair.png", 1.3),
+        ("TDV1_1_tank__container_2-CelShade-00-Original.png", 4.0),
+        ("TDV1_1_tankcontainer_2-CelShade-00-Original.png", 4.0),
+        ("TDV52_1_43-CelShade-00-Original.png", 4.0),
+        ("TDV737_1_cannonballs-StylizedDepth-04-StoneShot.png", 0.3),
+        ("TDV1_1_trashbag_1-CelShade-00-Original.png", 0.4),
+    ] {
+        assert_eq!(
+            scales.cells("Modern", "TDV Props - Any", name),
+            Some(cells),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        scales.cells("Horror", "Halloween Assets", "Potion Cooking Pot2.png"),
+        Some(0.8)
+    );
+}
