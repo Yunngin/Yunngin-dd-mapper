@@ -22,6 +22,7 @@ library sorted on `F:\Dungeondraft Assets` (`Genre\Category\Set\[Shadowed|Shadow
 | Prop scale | `prop_place` `scale` | Draws one prop larger or smaller than its asset, without rebuilding packs. |
 | Square corners | `crates/dd-format/src/export/tracks.rs` | Straight-edged paths write every corner twice: Dungeondraft cuts them otherwise. |
 | Opening view | `frame_whole_map` | New maps open centered and wholly in view. |
+| Map kit | `mapkit/` | Python helpers that furnish whole maps, draw them with their real art and check them, with 16 example maps. See `mapkit/README.md`. |
 | Windows build | `.github/workflows/windows-build.yml` | Builds the three `.exe` files on GitHub and offers them as a download. |
 
 Assets carry no tactical values: cover comes from how the map is laid out.
